@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home screen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Manrope',system-ui,sans-serif;color:#17152E}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.f{transition:transform 220ms cubic-bezier(.23,1,.32,1),box-shadow 220ms cubic-bezier(.23,1,.32,1);box-shadow:0 10px 24px rgba(23,21,46,.12)}
+.f:hover,.f:focus-visible,.f.on{transform:scale(1.07);box-shadow:0 0 0 4px #fff,0 0 0 8px #2A5FF0,0 26px 50px rgba(42,95,240,.38);outline:none;position:relative;z-index:3}
+.r{transition:background-color 160ms ease-out,box-shadow 160ms ease-out,transform 160ms cubic-bezier(.23,1,.32,1)}
+.r:hover,.r:focus-visible,.r.on{background:#EEF2FF;box-shadow:0 0 0 3px #2A5FF0;transform:scale(1.02);outline:none}
+.d{transition:background-color 160ms ease-out,box-shadow 160ms ease-out}
+.d:hover,.d:focus-visible,.d.on{background:rgba(255,255,255,.14);box-shadow:0 0 0 3px #fff;outline:none}
+.cyc{animation:cyc 10s infinite}
+@keyframes cyc{0%{transform:none;box-shadow:0 10px 24px rgba(23,21,46,.12);animation-timing-function:cubic-bezier(.23,1,.32,1)}2.2%,18%{transform:scale(1.08);box-shadow:0 0 0 4px #fff,0 0 0 8px #2A5FF0,0 26px 50px rgba(42,95,240,.38)}18%{animation-timing-function:ease-out}19.5%,100%{transform:none;box-shadow:0 10px 24px rgba(23,21,46,.12)}}
+.pin{position:absolute;width:40px;height:40px;border-radius:50%;background:#FFB020;color:#17152E;font-weight:800;font-size:21px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 4px #fff,0 6px 14px rgba(0,0,0,.25);z-index:9}
+@media (prefers-reduced-motion:reduce){.f,.r,.d,.cyc{transition:none;animation:none}.f:hover,.f:focus-visible,.f.on,.r:hover,.r.on{transform:none}}
+</style>
+</helmet>
+<div style="width: 1920px; height: 1500px; position: relative; background: #FFFFFF; overflow: hidden">
+<div style="width: 1920px; height: 1080px; position: relative; background: #E4E6F1; overflow: hidden">
+<div aria-hidden="true" style="position: absolute; left: 24px; bottom: 20px; width: 260px; height: 150px; background-image: radial-gradient(#BFC2DA 2px, transparent 2.6px); background-size: 26px 26px"></div>
+<div aria-hidden="true" style="position: absolute; right: 20px; top: 16px; width: 200px; height: 110px; background-image: radial-gradient(#BFC2DA 2px, transparent 2.6px); background-size: 26px 26px"></div>
+
+<div style="position: absolute; left: 96px; top: 54px; width: 1728px; height: 972px; border-radius: 40px; overflow: hidden; background: #FFFFFF; box-shadow: 0 50px 100px -20px rgba(38,30,92,0.30); display: flex; flex-direction: column">
+<div style="flex: 1; display: flex; min-height: 0">
+
+<nav aria-label="Main" style="width: 300px; box-sizing: border-box; padding: 48px 24px 32px 36px; display: flex; flex-direction: column; gap: 6px; background: #FBFBFE">
+<div style="display: flex; align-items: center; gap: 14px; margin-bottom: 30px">
+<div aria-hidden="true" style="width: 44px; height: 44px; border-radius: 14px; background: linear-gradient(135deg, #8A2459, #2A5FF0)"></div>
+<span style="font-size: 27px; font-weight: 800; letter-spacing: -0.01em">Sam's TV</span>
+</div>
+<div style="font-size: 16px; font-weight: 800; letter-spacing: 0.14em; color: #74738E; margin: 0 0 6px 14px">WATCH</div>
+<a href="#" class="r on" style="display: flex; align-items: center; gap: 16px; height: 48px; padding: 0 14px; border-radius: 14px; font-size: 22px; font-weight: 800; color: #17152E; text-decoration: none; background: #FFFFFF"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#2A5FF0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+<a href="#" class="r" style="display: flex; align-items: center; gap: 16px; height: 48px; padding: 0 14px; border-radius: 14px; font-size: 22px; font-weight: 600; color: #5D5C78; text-decoration: none"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search</a>
+<a href="#" class="r" style="display: flex; align-items: center; gap: 16px; height: 48px; padding: 0 14px; border-radius: 14px; font-size: 22px; font-weight: 600; color: #5D5C78; text-decoration: none"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>Movies</a>
+<a href="#" class="r" style="display: flex; align-items: center; gap: 16px; height: 48px; padding: 0 14px; border-radius: 14px; font-size: 22px; font-weight: 600; color: #5D5C78; text-decoration: none"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Shows</a>
+<a href="#" class="r" style="display: flex; align-items: center; gap: 16px; height: 48px; padding: 0 14px; border-radius: 14px; font-size: 22px; font-weight: 600; color: #5D5C78; text-decoration: none"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Watchlist</a>
+<div style="font-size: 16px; font-weight: 800; letter-spacing: 0.14em; color: #74738E; margin: 22px 0 6px 14px">DISCOVER</div>
+<a href="#" class="r" style="display: flex; align-items: center; gap: 16px; height: 48px; padding: 0 14px; border-radius: 14px; font-size: 22px; font-weight: 600; color: #5D5C78; text-decoration: none"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/></svg>IMDb picks</a>
+<a href="#" class="r" style="display: flex; align-items: center; gap: 16px; height: 48px; padding: 0 14px; border-radius: 14px; font-size: 22px; font-weight: 600; color: #5D5C78; text-decoration: none"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Trending</a>
+<a href="#" class="r" style="display: flex; align-items: center; gap: 16px; height: 48px; padding: 0 14px; border-radius: 14px; font-size: 22px; font-weight: 600; color: #5D5C78; text-decoration: none"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Coming soon</a>
+<div style="font-size: 16px; font-weight: 800; letter-spacing: 0.14em; color: #74738E; margin: 22px 0 6px 14px">YOUR TV</div>
+<a href="#" class="r" style="display: flex; align-items: center; gap: 16px; height: 48px; padding: 0 14px; border-radius: 14px; font-size: 22px; font-weight: 600; color: #5D5C78; text-decoration: none"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>Apps</a>
+<a href="#" class="r" style="display: flex; align-items: center; gap: 16px; height: 48px; padding: 0 14px; border-radius: 14px; font-size: 22px; font-weight: 600; color: #5D5C78; text-decoration: none"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</a>
+</nav>
+
+<main style="flex: 1; min-width: 0; box-sizing: border-box; padding: 44px 56px 36px 16px; display: flex; flex-direction: column; gap: 26px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<div>
+<h1 style="margin: 0; font-size: 44px; font-weight: 800; letter-spacing: -0.02em">Home</h1>
+<p style="margin: 4px 0 0; font-size: 22px; color: #5D5C78">Good evening, Sam. Tonight's picks come from IMDb ratings.</p>
+</div>
+<button class="f" style="height: 60px; padding: 0 32px; border-radius: 999px; background: #2A5FF0; color: #FFFFFF; font-size: 22px; font-weight: 800; display: flex; align-items: center; gap: 12px"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Search</button>
+</div>
+
+<div style="display: flex; gap: 32px; flex: 1; min-height: 0">
+<section aria-label="Tonight's pick" style="width: 500px; flex-shrink: 0; border-radius: 32px; overflow: hidden; color: #FFFFFF; background: linear-gradient(165deg, #8A2459 0%, #5A1240 55%, #33092A 100%); display: flex; flex-direction: column; box-shadow: 0 30px 60px -20px rgba(90,18,64,0.55)">
+<div style="position: relative; height: 290px">
+<svg viewBox="0 0 500 290" width="500" height="290" aria-hidden="true" style="display: block"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B1E5C"/><stop offset="1" stop-color="#A2386A"/></linearGradient></defs><rect width="500" height="290" fill="url(#sky)"/><circle cx="350" cy="110" r="62" fill="#FFC7B4"/><circle cx="350" cy="110" r="96" fill="#FFC7B4" opacity="0.14"/><path d="M0 200 Q90 160 180 196 T360 190 T500 180 V290 H0Z" fill="#7A2152"/><path d="M0 236 Q120 206 240 236 T500 228 V290 H0Z" fill="#5A1240"/><path d="M0 268 Q140 250 280 266 T500 262 V290 H0Z" fill="#44103A"/></svg>
+<div style="position: absolute; left: 28px; top: 24px; padding: 8px 16px; border-radius: 999px; background: rgba(23,10,30,0.45); font-size: 18px; font-weight: 700; letter-spacing: 0.06em">TONIGHT'S PICK</div>
+<button class="f" aria-label="Play The Long Tide" style="position: absolute; right: 28px; bottom: 24px; width: 72px; height: 72px; border-radius: 50%; background: #FFFFFF; color: #5A1240; display: flex; align-items: center; justify-content: center"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg></button>
+</div>
+<div style="padding: 24px 32px 0">
+<div style="display: flex; align-items: center; gap: 14px">
+<h2 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.01em">The Long Tide</h2>
+<span style="padding: 5px 12px; border-radius: 999px; background: #FFC94D; color: #2A1A00; font-size: 18px; font-weight: 800">IMDb ★ 8.4</span>
+</div>
+<p style="margin: 6px 0 12px; font-size: 20px; color: #EBCFE0">2024 · Drama · 2h 11m</p>
+<div style="display: flex; align-items: center; gap: 10px; margin-bottom: 14px">
+<span style="font-size: 17px; font-weight: 800; letter-spacing: 0.1em; color: #E2BBD2">WATCH ON</span>
+<button class="d on" aria-label="Watch on Netflix, included" style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px 0 5px; border-radius: 999px; background: rgba(255,255,255,0.14); font-size: 18px; font-weight: 700"><span aria-hidden="true" style="width: 28px; height: 28px; border-radius: 50%; background: #F3D3DF; color: #2D0A24; font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: center">N</span>Included</button>
+<button class="d" aria-label="Rent on Prime Video" style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px 0 5px; border-radius: 999px; background: rgba(255,255,255,0.14); font-size: 18px; font-weight: 700"><span aria-hidden="true" style="width: 28px; height: 28px; border-radius: 50%; background: #D3E4FA; color: #2D0A24; font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: center">P</span>Rent</button>
+</div>
+<div style="font-size: 16px; font-weight: 800; letter-spacing: 0.14em; color: #E2BBD2; margin-bottom: 4px">UP NEXT FOR YOU</div>
+<sc-for list="{{upnext}}" as="u" hint-placeholder-count="3">
+<button class="d" style="display: flex; align-items: center; gap: 16px; width: 100%; box-sizing: border-box; height: 50px; padding: 0 12px; border-radius: 14px; border-bottom: 1px solid rgba(255,255,255,0.12)">
+<span style="width: 24px; font-size: 18px; color: #E2BBD2">{{u.n}}</span>
+<span style="flex: 1; font-size: 22px; font-weight: 700">{{u.t}}</span>
+<span role="img" aria-label="On {{u.w}}" style="width: 30px; height: 30px; border-radius: 9px; background: {{u.wbg}}; color: #2D0A24; font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: center">{{u.wi}}</span>
+<span style="font-size: 19px; font-weight: 800; color: #FFD574">★ {{u.r}}</span>
+</button>
+</sc-for>
+</div>
+</section>
+
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 30px">
+<section aria-label="Recommended for you">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<h2 style="margin: 0; font-size: 26px; font-weight: 800">Recommended for you</h2>
+<span style="font-size: 18px; color: #74738E">IMDb ratings + TMDB posters</span>
+</div>
+<div style="display: flex; gap: 24px; padding-top: 22px">
+<sc-for list="{{posters}}" as="p" hint-placeholder-count="5">
+<div style="width: 144px; flex-shrink: 0">
+<button class="f cyc" aria-label="{{p.t}}" style="display: block; position: relative; width: 144px; height: 216px; border-radius: 20px; overflow: hidden; background: {{p.bg}}; animation-delay: {{p.delay}}">
+<svg viewBox="0 0 144 216" width="144" height="216" aria-hidden="true" style="display: block"><circle cx="{{p.cx}}" cy="{{p.cy}}" r="{{p.cr}}" fill="{{p.c1}}"/><path d="{{p.d}}" fill="{{p.c2}}"/></svg>
+<span style="position: absolute; left: 10px; bottom: 10px; padding: 3px 9px; border-radius: 999px; background: #FFC94D; color: #2A1A00; font-size: 16px; font-weight: 800">★ {{p.r}}</span>
+<span role="img" aria-label="On {{p.w}}" style="position: absolute; right: 10px; top: 10px; width: 36px; height: 36px; border-radius: 11px; background: {{p.wbg}}; color: #17152E; font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px rgba(255,255,255,0.9), 0 4px 10px rgba(0,0,0,0.25)">{{p.wi}}</span>
+</button>
+<div style="margin-top: 12px; font-size: 20px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.t}}</div>
+<div style="font-size: 17px; color: #5D5C78">{{p.g}}</div>
+</div>
+</sc-for>
+</div>
+</section>
+
+<div style="display: flex; gap: 28px">
+<section aria-label="Trending on IMDb" style="width: 400px; flex-shrink: 0">
+<h2 style="margin: 0 0 10px; font-size: 26px; font-weight: 800">Trending on IMDb</h2>
+<sc-for list="{{trending}}" as="t" hint-placeholder-count="3">
+<button class="r {{t.cls}}" style="display: flex; align-items: center; gap: 16px; width: 100%; box-sizing: border-box; height: 68px; padding: 0 12px; border-radius: 18px">
+<span aria-hidden="true" style="width: 50px; height: 50px; border-radius: 50%; flex-shrink: 0; background: {{t.bg}}"></span>
+<span style="flex: 1; min-width: 0"><span style="display: block; font-size: 21px; font-weight: 800">{{t.t}}</span><span style="display: block; font-size: 17px; color: #5D5C78">{{t.g}}</span></span>
+<span role="img" aria-label="On {{t.w}}" style="width: 30px; height: 30px; border-radius: 9px; background: {{t.wbg}}; color: #17152E; font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: center">{{t.wi}}</span>
+<span style="font-size: 19px; font-weight: 800; color: #8A5A00">★ {{t.r}}</span>
+<span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 50%; background: #F0F1F8; display: flex; align-items: center; justify-content: center"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#17152E" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+</button>
+</sc-for>
+</section>
+<section aria-label="Your apps" style="flex: 1; min-width: 0">
+<h2 style="margin: 0 0 10px; font-size: 26px; font-weight: 800">Your apps</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{apps}}" as="a" hint-placeholder-count="4">
+<button class="r" style="display: flex; align-items: center; gap: 12px; height: 80px; padding: 0 6px; border-radius: 18px">
+<span aria-hidden="true" style="width: 48px; height: 48px; border-radius: 50%; flex-shrink: 0; background: {{a.bg}}; color: #17152E; font-size: 20px; font-weight: 800; display: flex; align-items: center; justify-content: center">{{a.i}}</span>
+<span><span style="display: block; font-size: 18px; font-weight: 800">{{a.t}}</span><span style="display: block; font-size: 16px; color: #5D5C78">Kept</span></span>
+</button>
+</sc-for>
+</div>
+</section>
+</div>
+</div>
+</div>
+</main>
+</div>
+
+<footer style="height: 110px; flex-shrink: 0; background: #16132F; color: #FFFFFF; display: flex; align-items: center; gap: 32px; padding: 0 48px">
+<div style="display: flex; align-items: center; gap: 16px; width: 380px">
+<div style="position: relative; width: 56px; height: 56px; flex-shrink: 0">
+<div aria-hidden="true" style="width: 56px; height: 56px; border-radius: 16px; background: linear-gradient(160deg, #A2386A, #2B1E5C)"></div>
+</div>
+<div><div style="display: flex; align-items: center; gap: 8px; font-size: 17px; color: #B3B0D8">Watching in <span role="img" aria-label="Netflix" style="width: 28px; height: 28px; border-radius: 8px; background: #F3D3DF; color: #2D0A24; font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: center">N</span></div><div style="font-size: 21px; font-weight: 800">The Long Tide · 42 min left</div></div>
+</div>
+<div style="flex: 1; position: relative; height: 24px; display: flex; align-items: center">
+<div style="width: 100%; height: 5px; border-radius: 3px; background: #35315C"></div>
+<div style="position: absolute; left: 0; width: 62%; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #4B3BA8, #2A5FF0)"></div>
+<div style="position: absolute; left: 62%; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; background: #2A5FF0; box-shadow: 0 0 0 6px rgba(42,95,240,0.30), 0 0 22px #2A5FF0"></div>
+</div>
+<div style="display: flex; align-items: center; gap: 26px; font-size: 21px; color: #D9D7F2">
+<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Wi-Fi connected"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="0.8"/></svg>
+<span style="display: flex; align-items: center; gap: 8px"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z"/></svg>62°</span>
+<span style="font-size: 26px; font-weight: 800; color: #FFFFFF">8:42 PM</span>
+<span style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 18px; border-radius: 999px; background: #262150"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#7FA0FF" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>Memory 48%</span>
+</div>
+</footer>
+</div>
+
+<div class="pin" style="left: 340px; top: 100px">3</div>
+<div class="pin" style="left: 392px; top: 180px">1</div>
+<div class="pin" style="left: 1240px; top: 190px">5</div>
+<div class="pin" style="left: 1752px; top: 80px">7</div>
+<div class="pin" style="left: 1512px; top: 548px">2</div>
+<div class="pin" style="left: 1560px; top: 548px">4</div>
+<div class="pin" style="left: 1560px; top: 898px">6</div>
+</div>
+
+<section aria-label="How this screen answers your questions" style="box-sizing: border-box; height: 420px; padding: 40px 96px; border-top: 1px solid #E1E2EC">
+<div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 24px">
+<h2 style="margin: 0; font-size: 32px; font-weight: 800">1 · Home screen</h2>
+<span style="font-size: 19px; color: #5D5C78">Sample titles and art · Recommended row plays focus live · Remote: arrows move, OK opens</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 32px">
+<sc-for list="{{notes}}" as="n" hint-placeholder-count="8">
+<div style="display: flex; gap: 14px">
+<span style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; background: {{n.badge}}; color: #17152E; font-size: 19px; font-weight: 800; display: flex; align-items: center; justify-content: center">{{n.q}}</span>
+<div><div style="font-size: 20px; font-weight: 800">{{n.h}}</div><div style="font-size: 18px; line-height: 1.4; color: #4A4966">{{n.b}}</div></div>
+</div>
+</sc-for>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      upnext: [
+        { n: '1', t: 'Paper Kites', w: 'Netflix', wi: 'N', wbg: '#F3D3DF', r: '7.9' },
+        { n: '2', t: 'Night Shift', w: 'Prime Video', wi: 'P', wbg: '#D3E4FA', r: '8.1' },
+        { n: '3', t: 'Glasshouse', w: 'YouTube', wi: 'Y', wbg: '#FFD9D6', r: '7.6' }
+      ],
+      posters: [
+        { t: 'Paper Kites', g: 'Comedy · 2023', w: 'Netflix', wi: 'N', wbg: '#F3D3DF', r: '7.9', delay: '0s', bg: 'linear-gradient(160deg,#FF9A8B,#FF6A88 55%,#B83B5E)', cx: 100, cy: 58, cr: 30, c1: '#FFE3D3', d: 'M30 120 L60 78 L90 120 L60 172Z', c2: 'rgba(255,255,255,0.6)' },
+        { t: 'Night Shift', g: 'Thriller · 2024', w: 'Prime Video', wi: 'P', wbg: '#D3E4FA', r: '8.1', delay: '2s', bg: 'linear-gradient(160deg,#4B3B8F,#211A4A 60%,#0F0C26)', cx: 104, cy: 48, cr: 16, c1: '#F6E7A8', d: 'M0 216V150h20v-30h24v40h18v-60h26v50h20v-20h36v86Z', c2: '#0B0920' },
+        { t: 'Glasshouse', g: 'Drama · 2022', w: 'YouTube', wi: 'Y', wbg: '#FFD9D6', r: '7.6', delay: '4s', bg: 'linear-gradient(160deg,#7FE0C3,#2E9C83 60%,#11594B)', cx: 72, cy: 100, cr: 54, c1: 'rgba(207,247,234,0.45)', d: 'M72 58 C112 90 100 142 72 162 C44 142 32 90 72 58Z', c2: '#1B6E5C' },
+        { t: 'Salt & Ember', g: 'Romance · 2024', w: 'Netflix', wi: 'N', wbg: '#F3D3DF', r: '7.4', delay: '6s', bg: 'linear-gradient(160deg,#FFC371,#FF5F6D 55%,#6E1E4B)', cx: 72, cy: 118, cr: 40, c1: '#FFE9B0', d: 'M0 160 Q36 140 72 160 T144 160 V216 H0Z', c2: '#5A1238' },
+        { t: 'Quiet Orbit', g: 'Sci-fi · 2025', w: 'Prime Video', wi: 'P', wbg: '#D3E4FA', r: '8.0', delay: '8s', bg: 'linear-gradient(160deg,#A1C4FD,#5B7FE0 55%,#26306E)', cx: 72, cy: 92, cr: 34, c1: 'rgba(255,255,255,0.88)', d: 'M12 104 Q72 72 132 104 Q72 124 12 104Z', c2: 'rgba(255,255,255,0.4)' }
+      ],
+      trending: [
+        { t: 'Harbor Lights', g: 'Drama · 2025', w: 'Netflix', wi: 'N', wbg: '#F3D3DF', r: '8.3', cls: 'on', bg: 'linear-gradient(135deg,#2B1E5C,#A2386A)' },
+        { t: 'The Fifth Bell', g: 'Mystery · 2024', w: 'Prime Video', wi: 'P', wbg: '#D3E4FA', r: '7.8', cls: '', bg: 'linear-gradient(135deg,#1E5C57,#7FE0C3)' },
+        { t: 'Low Season', g: 'Comedy · 2025', w: 'YouTube', wi: 'Y', wbg: '#FFD9D6', r: '8.0', cls: '', bg: 'linear-gradient(135deg,#FF9A8B,#FFC371)' }
+      ],
+      apps: [
+        { t: 'YouTube', i: 'Y', bg: '#FFD9D6' },
+        { t: 'Netflix', i: 'N', bg: '#F3D3DF' },
+        { t: 'Prime Video', i: 'P', bg: '#D3E4FA' },
+        { t: 'Spotify', i: 'S', bg: '#D5F1DE' }
+      ],
+      notes: [
+        { q: '1', badge: '#FFB020', h: 'Your template, our design', b: 'Original look in the spirit of your shot: airy lavender, white panel, plum feature card, navy bar, round corners.' },
+        { q: '2', badge: '#FFB020', h: 'No bloatware here', b: 'Home shows only apps you keep. TCL and Google extras are switched off on the Apps page, each on your yes.' },
+        { q: '3', badge: '#FFB020', h: 'Our own app screens', b: 'Sidebar, rows, search, apps and settings are all screens of this home app, so they share one look.' },
+        { q: '4', badge: '#FFB020', h: 'Other apps keep their look', b: 'Netflix, YouTube and the rest open in their own design. Only their tiles here use our style.' },
+        { q: '5', badge: '#FFB020', h: 'IMDb picks on home', b: "Tonight's pick and Recommended use IMDb ratings, with posters and more-like-this from TMDB." },
+        { q: '6', badge: '#FFB020', h: 'Smooth and light', b: 'The bar shows which app is playing and live memory use. No autoplay video keeps it quick.' },
+        { q: '7', badge: '#FFB020', h: 'Search from home', b: 'Press Search or the mic button and results open as a movie card right here. See screen 2.' },
+        { q: '◎', badge: '#D3DDFF', h: 'Where to watch', b: 'Each card shows the icon of the app it streams on, from TMDB. OK on a Watch on icon opens that app.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
