@@ -17,11 +17,25 @@ The look keeps the same identity as review 1: airy lavender, a white panel, plum
 | 3 | Bloatware switches promise too much | The Apps screen shows a **checklist per extra**: Safe, Your yes, Off via your Mac. "Needs your yes", "Turned off" and "Locked" labels stay. A note says updates or a factory reset can bring extras back. |
 | 4 | Some settings can't be built | Removed the background-app limit and the per-app memory bars. Kept total memory. Animation speed is marked **Needs one-time setup**. |
 | 5 | Focus and "you are here" look the same | One ring per screen, for focus only. The current page in the rail has a fill and a side bar. The focus sheet shows the difference. |
-| 6 | IMDb features overpromise | "Recommended for you" became **Drama and sci-fi for you** (genres the owner picks, sorted by IMDb ratings, TMDB posters). Trending says it isn't personal. "Open in IMDb" became a **QR code** that opens the IMDb page on the owner's phone. The alternative (send the link to the phone) is noted. |
+| 6 | IMDb features overpromise | "Recommended for you" became **Drama and sci-fi for you** (genres the owner picks, sorted by review scores, TMDB posters). Trending says it isn't personal. "Open in IMDb" became a **QR code** that opens the IMDb page on the owner's phone. The alternative (send the link to the phone) is noted. |
 | 7 | Home too busy and bright | Home's first view is Tonight's pick, a Continue card and one row. Apps, inputs and Trending are one press down (screen 2). The sidebar is icons only. Every screen has an **evening (dark) version** in the same lavender and plum palette. |
 | 8 | Missing TV basics | **HDMI inputs** and Live TV on the scrolled-down Home. **Android settings** shortcuts (Picture, Sound, Wi-Fi, Inputs). An **on-screen keyboard** on Search. |
 | 9 | "Watching in" bar | Became a **Continue** card that shows only when the app shares progress. It keeps the app icon the owner asked for. The progress bar can't take focus. |
 | 10 | Grey text contrast | Grey text on light backgrounds uses #5D5C78 (passes 4.5:1). |
+
+## Review scores (added after review 2)
+
+The owner asked for Rotten Tomatoes and other review sites next to IMDb. They appear as small badges of our own (text and colour, not the sites' logos):
+
+| Where | Scores shown |
+|-------|--------------|
+| Home, Tonight's pick | IMDb, Rotten Tomatoes critics, Metacritic |
+| Home, posters | Rotten Tomatoes critics and IMDb (two, so the poster stays clear) |
+| Home scrolled down, Trending | IMDb and Rotten Tomatoes critics |
+| Search, movie card | IMDb, Rotten Tomatoes critics, Metacritic |
+| Movie details | All five: IMDb, RT critics, RT audience, Metacritic, Letterboxd |
+
+**Where the scores would come from:** the [OMDb API](https://www.omdbapi.com/) (free key with a daily limit) returns IMDb, Rotten Tomatoes critics and Metacritic scores. Rotten Tomatoes audience score and Letterboxd have no official free API, so they are shown **only if a source is found**, and the screens work without them.
 
 From the second-opinion review: the status area (Wi-Fi, time) is quieter, **Play on Netflix** is the largest button on the details and search screens, and the QR code and secondary buttons are toned down.
 
