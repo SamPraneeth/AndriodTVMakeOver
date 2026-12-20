@@ -19,6 +19,26 @@ Each screen has a TV view at 1920x1080 and a "board" picture that adds the desig
 | 5 | Smooth and light (settings) | [5-settings.png](png/5-settings.png) | [board](png/5-settings-board.png) | 6, 2, 3 |
 | 6 | Focus and motion | (board only) | [board](png/6-motion-board.png) | Focus / hover states and animation timing |
 
+## Pictures
+
+### 1 · Home
+![Home](png/1-main.png)
+
+### 2 · Search
+![Search](png/2-search.png)
+
+### 3 · Movie details
+![Movie details](png/3-details.png)
+
+### 4 · Apps and bloatware
+![Apps and bloatware](png/4-apps.png)
+
+### 5 · Smooth and light
+![Smooth and light](png/5-settings.png)
+
+### 6 · Focus and motion
+![Focus and motion](png/6-motion-board.png)
+
 ## The owner's questions
 
 1. **Template**: build our own launcher in the style of the chosen design template.
