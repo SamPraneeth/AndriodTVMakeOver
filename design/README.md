@@ -17,7 +17,7 @@ It is an original design inspired by the frosted-glass style of TV home screens 
 | Backdrop | The movie's own picture fills the screen. On Search and Home scrolled down it is blurred and darkened, so text on top stands out. With no movie (Apps, Settings) it is soft colour light. |
 | Panels | Dark frosted glass: 67% dark tint, 36 px blur, a thin light edge and a highlight along the top. Small buttons and chips use a lighter version. |
 | Text | White, and a light grey (#E3E8F0) for secondary lines. Inter 600 to 700 for titles, 500 for body. |
-| Colour | Kept quiet: white, the movie's own colours, amber only for IMDb ratings and "Needs your yes". |
+| Colour | Kept quiet: white and the movie's own colours. Colour tags only for review-site ratings, and amber for "Needs your yes". |
 | Play | Solid white, and the biggest button wherever it appears, so it never looks like just another glass button. |
 
 ## Focus (the hover animation)
@@ -30,16 +30,30 @@ One thing has focus at a time, and it shows it three ways, all at once:
 
 The current page in the sidebar is a filled icon with a side bar, never a ring. If the TV's "remove animations" setting is on, focus shows the ring only: no lift, light pass or art shift. Holding an arrow jumps focus with no animation.
 
+## Ratings from several review sites
+
+Ratings now come from more than IMDb. Each site has its own badge in our style: a coloured tag with the site's name and the score next to it. No official logos are used.
+
+| Where | Ratings shown |
+|-------|---------------|
+| Home, Tonight's pick | IMDb, Rotten Tomatoes critics, Rotten Tomatoes audience, Metacritic |
+| Home, posters | IMDb and Rotten Tomatoes critics (two, so the art isn't crowded) |
+| Home scrolled down, Trending | IMDb and Rotten Tomatoes critics, in the row text |
+| Search, movie card | IMDb, Rotten Tomatoes critics and audience, Metacritic |
+| Movie details | All five: IMDb, Rotten Tomatoes critics and audience, Metacritic, Letterboxd |
+
+**Where the numbers would come from:** the OMDb API (a free key with a daily limit) returns the IMDb rating, the Rotten Tomatoes critics score and the Metacritic score. Rotten Tomatoes audience scores and Letterboxd ratings have no official free API, so those two are shown **if a source is found**. If none is, their badges are left out and the rest stay. All scores shown are samples.
+
 ## Contrast check
 
 Glass over a picture can make text hard to read, so every piece of text on the six TV screens was measured against what is really behind it. The check renders each screen with the text hidden, then compares each text colour with the lightest 2% of pixels under that text (the worst case). The script is in [tools/](tools/).
 
 | Screen | Texts checked | Lowest contrast | Where |
 |--------|---------------|-----------------|-------|
-| 1 · Home | 40 | 9.7:1 | "Continue" label |
+| 1 · Home | 53 | 8.0:1 | Rotten Tomatoes chips on posters |
 | 2 · Home, scrolled down | 36 | 7.3:1 | "Inputs" heading |
-| 3 · Search | 51 | 9.3:1 | keyboard keys |
-| 4 · Movie details | 34 | 8.2:1 | plot text on the picture |
+| 3 · Search | 58 | 8.0:1 | "RT critics" badge |
+| 4 · Movie details | 43 | 7.6:1 | Letterboxd score |
 | 5 · Apps and bloatware | 47 | 4.9:1 | "Your apps" label |
 | 6 · Settings | 25 | 6.5:1 | subtitle |
 
