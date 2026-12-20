@@ -6,187 +6,34 @@
 <title>Focus and motion</title>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-body{margin:0;font-family:'Manrope',system-ui,sans-serif;color:#17152E}
-button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
-.f{transition:transform 220ms cubic-bezier(.23,1,.32,1),box-shadow 220ms cubic-bezier(.23,1,.32,1);box-shadow:0 10px 24px rgba(23,21,46,.12)}
-.f:hover,.f:focus-visible,.f.on{transform:scale(1.07);box-shadow:0 0 0 4px #fff,0 0 0 8px #2A5FF0,0 26px 50px rgba(42,95,240,.38);outline:none;position:relative;z-index:3}
+body{margin:0;font-family:'Manrope',system-ui,sans-serif}
+button,a{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left;text-decoration:none}
+.f{transition:transform 220ms cubic-bezier(.23,1,.32,1),box-shadow 220ms cubic-bezier(.23,1,.32,1);box-shadow:var(--sh)}
+.f:hover,.f:focus-visible,.f.on{transform:scale(1.07);box-shadow:0 0 0 4px var(--gap),0 0 0 8px var(--ring),0 26px 50px var(--glow);outline:none;position:relative;z-index:3}
 .r{transition:background-color 160ms ease-out,box-shadow 160ms ease-out,transform 160ms cubic-bezier(.23,1,.32,1)}
-.r:hover,.r:focus-visible,.r.on{background:#EEF2FF;box-shadow:0 0 0 3px #2A5FF0;transform:scale(1.02);outline:none}
+.r:hover,.r:focus-visible,.r.on{background:var(--rowhi);box-shadow:0 0 0 4px var(--ring);transform:scale(1.02);outline:none}
 .d{transition:background-color 160ms ease-out,box-shadow 160ms ease-out}
-.d:hover,.d:focus-visible,.d.on{background:rgba(255,255,255,.14);box-shadow:0 0 0 3px #fff;outline:none}
-.cyc{animation:cyc6 12s infinite}.cr{animation:cr 6s infinite}
-@keyframes cyc6{0%{transform:none;box-shadow:0 10px 24px rgba(23,21,46,.12);animation-timing-function:cubic-bezier(.23,1,.32,1)}1.8%,15%{transform:scale(1.08);box-shadow:0 0 0 4px #fff,0 0 0 8px #2A5FF0,0 26px 50px rgba(42,95,240,.38)}15%{animation-timing-function:ease-out}16.4%,100%{transform:none;box-shadow:0 10px 24px rgba(23,21,46,.12)}}
-@keyframes cr{0%{background:transparent;box-shadow:none;transform:none;animation-timing-function:cubic-bezier(.23,1,.32,1)}3.6%,30%{background:#EEF2FF;box-shadow:0 0 0 3px #2A5FF0;transform:scale(1.02)}30%{animation-timing-function:ease-out}32.6%,100%{background:transparent;box-shadow:none;transform:none}}
-@keyframes cyc{0%{transform:none;box-shadow:0 10px 24px rgba(23,21,46,.12);animation-timing-function:cubic-bezier(.23,1,.32,1)}2.2%,18%{transform:scale(1.08);box-shadow:0 0 0 4px #fff,0 0 0 8px #2A5FF0,0 26px 50px rgba(42,95,240,.38)}18%{animation-timing-function:ease-out}19.5%,100%{transform:none;box-shadow:0 10px 24px rgba(23,21,46,.12)}}
-.pin{position:absolute;width:40px;height:40px;border-radius:50%;background:#FFB020;color:#17152E;font-weight:800;font-size:21px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 4px #fff,0 6px 14px rgba(0,0,0,.25);z-index:9}
-@media (prefers-reduced-motion:reduce){.f,.r,.d,.cyc,.cr{transition:none;animation:none}.f:hover,.f:focus-visible,.f.on,.r:hover,.r.on{transform:none}}
+.d:hover,.d:focus-visible,.d.on{background:rgba(255,255,255,.18);box-shadow:0 0 0 4px #fff;outline:none}
+.n{transition:box-shadow 160ms ease-out}
+.n:hover,.n:focus-visible{box-shadow:0 0 0 4px var(--ring);outline:none}
+.cyc{animation:cyc 12s infinite}
+@keyframes cyc{0%{transform:none;box-shadow:var(--sh);animation-timing-function:cubic-bezier(.23,1,.32,1)}1.8%,15%{transform:scale(1.07);box-shadow:0 0 0 4px var(--gap),0 0 0 8px var(--ring),0 26px 50px var(--glow)}15%{animation-timing-function:ease-out}16.5%,100%{transform:none;box-shadow:var(--sh)}}
+.cr{animation:cr 6s infinite}
+@keyframes cr{0%{background:transparent;box-shadow:none;transform:none;animation-timing-function:cubic-bezier(.23,1,.32,1)}3.6%,30%{background:var(--rowhi);box-shadow:0 0 0 4px var(--ring);transform:scale(1.02)}30%{animation-timing-function:ease-out}32.6%,100%{background:transparent;box-shadow:none;transform:none}}
+.pin{position:absolute;width:44px;height:44px;border-radius:50%;background:#FFB020;color:#17152E;font-weight:800;font-size:22px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 4px #fff,0 6px 14px rgba(0,0,0,.3);z-index:9}
+@media (prefers-reduced-motion:reduce){.f,.r,.d,.n,.cyc,.cr{transition:none;animation:none}.f:hover,.f:focus-visible,.f.on,.r:hover,.r:focus-visible,.r.on{transform:none}}
 </style>
 </head>
 <body>
-<div style="width: 1920px; height: 1500px; box-sizing: border-box; padding: 76px 96px; background: #E4E6F1; display: flex; flex-direction: column; gap: 32px">
-<div>
-<h1 style="margin: 0; font-size: 50px; font-weight: 800; letter-spacing: -0.02em">6 · Focus and motion</h1>
-<p style="margin: 10px 0 0; max-width: 1400px; font-size: 23px; line-height: 1.45; color: #4A4966">On a TV, “hover” is wherever the remote's focus sits. Everything you can select shows it the same three ways: it grows a little, gets a blue ring and lifts on a soft shadow. Hover any card on this canvas to try it.</p>
-</div>
-
-<section aria-label="Live demo" style="border-radius: 32px; background: #FFFFFF; padding: 30px 40px 36px; box-shadow: 0 30px 60px -30px rgba(38,30,92,0.25); display: flex; gap: 56px">
-<div style="flex: 1; min-width: 0">
-<h2 style="margin: 0; font-size: 26px; font-weight: 800">Live: focus moving along a row</h2>
-<p style="margin: 4px 0 26px; font-size: 19px; color: #5D5C78">Plays by itself here. On the TV, each press of Right moves it one step.</p>
-<div style="display: flex; gap: 32px; padding-left: 8px">
-
-<button class="f cyc" aria-label="Paper Kites" style="display: block; width: 150px; height: 225px; flex-shrink: 0; border-radius: 22px; background: linear-gradient(160deg,#FF9A8B,#FF6A88 55%,#B83B5E); animation-delay: 0s"></button>
-
-
-<button class="f cyc" aria-label="Night Shift" style="display: block; width: 150px; height: 225px; flex-shrink: 0; border-radius: 22px; background: linear-gradient(160deg,#4B3B8F,#211A4A 60%,#0F0C26); animation-delay: 2s"></button>
-
-
-<button class="f cyc" aria-label="Glasshouse" style="display: block; width: 150px; height: 225px; flex-shrink: 0; border-radius: 22px; background: linear-gradient(160deg,#7FE0C3,#2E9C83 60%,#11594B); animation-delay: 4s"></button>
-
-
-<button class="f cyc" aria-label="Salt &amp; Ember" style="display: block; width: 150px; height: 225px; flex-shrink: 0; border-radius: 22px; background: linear-gradient(160deg,#FFC371,#FF5F6D 55%,#6E1E4B); animation-delay: 6s"></button>
-
-
-<button class="f cyc" aria-label="Quiet Orbit" style="display: block; width: 150px; height: 225px; flex-shrink: 0; border-radius: 22px; background: linear-gradient(160deg,#A1C4FD,#5B7FE0 55%,#26306E); animation-delay: 8s"></button>
-
-
-<button class="f cyc" aria-label="The Long Tide" style="display: block; width: 150px; height: 225px; flex-shrink: 0; border-radius: 22px; background: linear-gradient(160deg,#2B1E5C,#A2386A); animation-delay: 10s"></button>
-
-</div>
-</div>
-<div style="width: 440px; flex-shrink: 0">
-<h2 style="margin: 0; font-size: 26px; font-weight: 800">Live: a list</h2>
-<p style="margin: 4px 0 18px; font-size: 19px; color: #5D5C78">Rows tint and ring, and grow only a touch.</p>
-
-<button class="cr" style="display: flex; align-items: center; gap: 16px; width: 100%; box-sizing: border-box; height: 72px; padding: 0 14px; border-radius: 18px; animation-delay: 0s">
-<span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0; background: linear-gradient(135deg,#2B1E5C,#A2386A)"></span>
-<span style="flex: 1; font-size: 21px; font-weight: 800">Harbor Lights</span>
-<span style="font-size: 19px; font-weight: 800; color: #8A5A00">★ 8.3</span>
-</button>
-
-
-<button class="cr" style="display: flex; align-items: center; gap: 16px; width: 100%; box-sizing: border-box; height: 72px; padding: 0 14px; border-radius: 18px; animation-delay: 2s">
-<span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0; background: linear-gradient(135deg,#1E5C57,#7FE0C3)"></span>
-<span style="flex: 1; font-size: 21px; font-weight: 800">The Fifth Bell</span>
-<span style="font-size: 19px; font-weight: 800; color: #8A5A00">★ 7.8</span>
-</button>
-
-
-<button class="cr" style="display: flex; align-items: center; gap: 16px; width: 100%; box-sizing: border-box; height: 72px; padding: 0 14px; border-radius: 18px; animation-delay: 4s">
-<span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0; background: linear-gradient(135deg,#FF9A8B,#FFC371)"></span>
-<span style="flex: 1; font-size: 21px; font-weight: 800">Low Season</span>
-<span style="font-size: 19px; font-weight: 800; color: #8A5A00">★ 8.0</span>
-</button>
-
-</div>
+<div style="width: 1920px; height: 1500px; box-sizing: border-box; padding: 72px 96px; background: var(--bg); color: var(--text); --bg:#E4E6F1;--panel:#FFFFFF;--rail:#F4F5FA;--text:#17152E;--text2:#3F3E5A;--muted:#5D5C78;--chip:#EEEFF7;--line:#E1E2EC;--rowhi:#EEF2FF;--navsel:#E1E8FF;--ring:#2A5FF0;--gap:#FFFFFF;--glow:rgba(42,95,240,.38);--sh:0 10px 24px rgba(23,21,46,.12);--band:#FFFFFF;--dot:#BFC2DA;--navy:#16132F;--card2:#F6F6FB;--psh:0 50px 100px -20px rgba(38,30,92,.30)">
+<h1 style="margin: 0; font-size: 50px; font-weight: 800; letter-spacing: -0.02em">7 · Focus and motion</h1>
+<p style="margin: 10px 0 0; max-width: 1500px; font-size: 26px; line-height: 1.45; color: var(--text2)">On a TV, “hover” is wherever the remote's focus sits. Only one thing has focus at a time, and it shows three ways: it grows a little, gets a ring and lifts on a soft shadow. Hover any card on this canvas to try it.</p>
+<section aria-label="Live demo" style="margin-top: 32px; border-radius: 32px; background: var(--panel); padding: 28px 40px 34px; display: flex; gap: 56px">
+<div style="flex: 1; min-width: 0"><h2 style="margin: 0; font-size: 28px; font-weight: 800">Live: focus moving along a row</h2><p style="margin: 4px 0 24px; font-size: 22px; color: var(--muted)">Plays by itself here. On the TV, each press of Right moves it one step.</p><div style="display: flex; gap: 30px; padding-left: 8px"><button class="f cyc" aria-label="Paper Kites" style="display: block; position: relative; width: 150px; height: 225px; flex-shrink: 0; border-radius: 20px; overflow: hidden; background: linear-gradient(160deg,#FF9A8B,#FF6A88 55%,#B83B5E); animation-delay: 0s"><span style="position: absolute; left: 96px; top: 10px"><span role="img" aria-label="Netflix" style="width: 42px; height: 42px; border-radius: 13px; background: #F3D3DF; color: #17152E; font-size: 19px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 0 0 2px rgba(255,255,255,0.9)">N</span></span></button><button class="f cyc" aria-label="Night Shift" style="display: block; position: relative; width: 150px; height: 225px; flex-shrink: 0; border-radius: 20px; overflow: hidden; background: linear-gradient(160deg,#4B3B8F,#211A4A 60%,#0F0C26); animation-delay: 2s"><span style="position: absolute; left: 96px; top: 10px"><span role="img" aria-label="Prime Video" style="width: 42px; height: 42px; border-radius: 13px; background: #D3E4FA; color: #17152E; font-size: 19px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 0 0 2px rgba(255,255,255,0.9)">P</span></span></button><button class="f cyc" aria-label="Glasshouse" style="display: block; position: relative; width: 150px; height: 225px; flex-shrink: 0; border-radius: 20px; overflow: hidden; background: linear-gradient(160deg,#7FE0C3,#2E9C83 60%,#11594B); animation-delay: 4s"><span style="position: absolute; left: 96px; top: 10px"><span role="img" aria-label="YouTube" style="width: 42px; height: 42px; border-radius: 13px; background: #FFD9D6; color: #17152E; font-size: 19px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 0 0 2px rgba(255,255,255,0.9)">Y</span></span></button><button class="f cyc" aria-label="Salt & Ember" style="display: block; position: relative; width: 150px; height: 225px; flex-shrink: 0; border-radius: 20px; overflow: hidden; background: linear-gradient(160deg,#FFC371,#FF5F6D 55%,#6E1E4B); animation-delay: 6s"><span style="position: absolute; left: 96px; top: 10px"><span role="img" aria-label="Netflix" style="width: 42px; height: 42px; border-radius: 13px; background: #F3D3DF; color: #17152E; font-size: 19px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 0 0 2px rgba(255,255,255,0.9)">N</span></span></button><button class="f cyc" aria-label="Quiet Orbit" style="display: block; position: relative; width: 150px; height: 225px; flex-shrink: 0; border-radius: 20px; overflow: hidden; background: linear-gradient(160deg,#A1C4FD,#5B7FE0 55%,#26306E); animation-delay: 8s"><span style="position: absolute; left: 96px; top: 10px"><span role="img" aria-label="Prime Video" style="width: 42px; height: 42px; border-radius: 13px; background: #D3E4FA; color: #17152E; font-size: 19px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 0 0 2px rgba(255,255,255,0.9)">P</span></span></button><button class="f cyc" aria-label="Harbor Lights" style="display: block; position: relative; width: 150px; height: 225px; flex-shrink: 0; border-radius: 20px; overflow: hidden; background: linear-gradient(160deg,#2B1E5C,#A2386A); animation-delay: 10s"><span style="position: absolute; left: 96px; top: 10px"><span role="img" aria-label="Netflix" style="width: 42px; height: 42px; border-radius: 13px; background: #F3D3DF; color: #17152E; font-size: 19px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 0 0 2px rgba(255,255,255,0.9)">N</span></span></button></div></div>
+<div style="width: 470px; flex-shrink: 0"><h2 style="margin: 0; font-size: 28px; font-weight: 800">Live: a list</h2><p style="margin: 4px 0 16px; font-size: 22px; color: var(--muted)">Rows tint and ring, and grow only a touch.</p><button class="cr" style="display: flex; align-items: center; gap: 16px; width: 100%; box-sizing: border-box; height: 76px; padding: 0 14px; border-radius: 20px; animation-delay: 0s; color: var(--text)"><span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0; background: linear-gradient(135deg,#2B1E5C,#A2386A)"></span><span style="width: 250px; font-size: 26px; font-weight: 800">Harbor Lights</span><span role="img" aria-label="Netflix" style="width: 40px; height: 40px; border-radius: 12px; background: #F3D3DF; color: #17152E; font-size: 18px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0">N</span></button><button class="cr" style="display: flex; align-items: center; gap: 16px; width: 100%; box-sizing: border-box; height: 76px; padding: 0 14px; border-radius: 20px; animation-delay: 2s; color: var(--text)"><span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0; background: linear-gradient(135deg,#1E5C57,#7FE0C3)"></span><span style="width: 250px; font-size: 26px; font-weight: 800">The Fifth Bell</span><span role="img" aria-label="Prime Video" style="width: 40px; height: 40px; border-radius: 12px; background: #D3E4FA; color: #17152E; font-size: 18px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0">P</span></button><button class="cr" style="display: flex; align-items: center; gap: 16px; width: 100%; box-sizing: border-box; height: 76px; padding: 0 14px; border-radius: 20px; animation-delay: 4s; color: var(--text)"><span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0; background: linear-gradient(135deg,#FF9A8B,#FFC371)"></span><span style="width: 250px; font-size: 26px; font-weight: 800">Low Season</span><span role="img" aria-label="YouTube" style="width: 40px; height: 40px; border-radius: 12px; background: #FFD9D6; color: #17152E; font-size: 18px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0">Y</span></button></div>
 </section>
-
-<section aria-label="Each card type, at rest and focused" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px">
-<div style="border-radius: 28px; background: #FFFFFF; padding: 24px 26px">
-<h3 style="margin: 0; font-size: 22px; font-weight: 800">Poster</h3>
-<div style="display: flex; justify-content: space-around; align-items: flex-end; height: 170px; margin-top: 16px">
-<button class="f" aria-label="Poster at rest" style="width: 90px; height: 135px; border-radius: 16px; background: linear-gradient(160deg,#FF9A8B,#B83B5E)"></button>
-<button class="f on" aria-label="Poster focused" style="width: 90px; height: 135px; border-radius: 16px; background: linear-gradient(160deg,#FF9A8B,#B83B5E)"></button>
-</div>
-<div style="display: flex; justify-content: space-around; margin-top: 16px; font-size: 15px; font-weight: 800; letter-spacing: 0.1em; color: #74738E"><span>AT REST</span><span>FOCUSED</span></div>
-<p style="margin: 10px 0 0; font-size: 18px; line-height: 1.4; color: #4A4966">Grows 1.07, blue ring, lifts.</p>
-</div>
-<div style="border-radius: 28px; background: #FFFFFF; padding: 24px 26px">
-<h3 style="margin: 0; font-size: 22px; font-weight: 800">App tile</h3>
-<div style="display: flex; justify-content: space-around; align-items: center; height: 170px; margin-top: 16px">
-<button class="f" aria-label="App tile at rest" style="width: 104px; height: 84px; border-radius: 20px; background: #F6DCE6; font-size: 22px; font-weight: 800; text-align: center">N</button>
-<button class="f on" aria-label="App tile focused" style="width: 104px; height: 84px; border-radius: 20px; background: #F6DCE6; font-size: 22px; font-weight: 800; text-align: center">N</button>
-</div>
-<div style="display: flex; justify-content: space-around; margin-top: 16px; font-size: 15px; font-weight: 800; letter-spacing: 0.1em; color: #74738E"><span>AT REST</span><span>FOCUSED</span></div>
-<p style="margin: 10px 0 0; font-size: 18px; line-height: 1.4; color: #4A4966">Same signals as posters.</p>
-</div>
-<div style="border-radius: 28px; background: #FFFFFF; padding: 24px 26px">
-<h3 style="margin: 0; font-size: 22px; font-weight: 800">Circle</h3>
-<div style="display: flex; justify-content: space-around; align-items: center; height: 170px; margin-top: 16px">
-<button class="f" aria-label="Circle at rest" style="width: 80px; height: 80px; border-radius: 50%; background: #FFE3D3; font-size: 22px; font-weight: 800; text-align: center">ME</button>
-<button class="f on" aria-label="Circle focused" style="width: 80px; height: 80px; border-radius: 50%; background: #FFE3D3; font-size: 22px; font-weight: 800; text-align: center">ME</button>
-</div>
-<div style="display: flex; justify-content: space-around; margin-top: 16px; font-size: 15px; font-weight: 800; letter-spacing: 0.1em; color: #74738E"><span>AT REST</span><span>FOCUSED</span></div>
-<p style="margin: 10px 0 0; font-size: 18px; line-height: 1.4; color: #4A4966">Cast photos and app circles.</p>
-</div>
-<div style="border-radius: 28px; background: #FFFFFF; padding: 24px 26px">
-<h3 style="margin: 0; font-size: 22px; font-weight: 800">Button</h3>
-<div style="display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 30px; height: 170px; margin-top: 16px">
-<button class="f" style="height: 54px; padding: 0 28px; border-radius: 999px; background: #2A5FF0; color: #FFFFFF; font-size: 19px; font-weight: 800">At rest</button>
-<button class="f on" style="height: 54px; padding: 0 28px; border-radius: 999px; background: #2A5FF0; color: #FFFFFF; font-size: 19px; font-weight: 800">Focused</button>
-</div>
-<div style="margin-top: 16px; height: 18px"></div>
-<p style="margin: 10px 0 0; font-size: 18px; line-height: 1.4; color: #4A4966">Pills and round icon buttons.</p>
-</div>
-<div style="border-radius: 28px; background: #FFFFFF; padding: 24px 26px">
-<h3 style="margin: 0; font-size: 22px; font-weight: 800">List row</h3>
-<div style="display: flex; flex-direction: column; justify-content: center; gap: 14px; height: 170px; margin-top: 16px">
-<button class="r" style="display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 12px; border-radius: 16px; font-size: 19px; font-weight: 800"><span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg,#1E5C57,#7FE0C3)"></span>At rest</button>
-<button class="r on" style="display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 12px; border-radius: 16px; font-size: 19px; font-weight: 800"><span aria-hidden="true" style="width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg,#1E5C57,#7FE0C3)"></span>Focused</button>
-</div>
-<div style="margin-top: 16px; height: 18px"></div>
-<p style="margin: 10px 0 0; font-size: 18px; line-height: 1.4; color: #4A4966">Tint and ring, grows 1.02.</p>
-</div>
-</section>
-
-<section aria-label="Timing" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 24px">
-
-<div style="border-radius: 22px; background: #FFFFFF; padding: 20px 24px">
-<div style="font-size: 15px; font-weight: 800; letter-spacing: 0.12em; color: #74738E">FOCUS IN</div>
-<div style="margin-top: 4px; font-size: 26px; font-weight: 800; color: #17152E">220 ms</div>
-<div style="margin-top: 4px; font-size: 18px; line-height: 1.4; color: #4A4966">Ease-out curve (0.23, 1, 0.32, 1): quick start, soft landing.</div>
-</div>
-
-
-<div style="border-radius: 22px; background: #FFFFFF; padding: 20px 24px">
-<div style="font-size: 15px; font-weight: 800; letter-spacing: 0.12em; color: #74738E">FOCUS OUT</div>
-<div style="margin-top: 4px; font-size: 26px; font-weight: 800; color: #17152E">160 ms</div>
-<div style="margin-top: 4px; font-size: 18px; line-height: 1.4; color: #4A4966">Leaves faster than it arrives, so the next card leads.</div>
-</div>
-
-
-<div style="border-radius: 22px; background: #FFFFFF; padding: 20px 24px">
-<div style="font-size: 15px; font-weight: 800; letter-spacing: 0.12em; color: #74738E">GROW</div>
-<div style="margin-top: 4px; font-size: 26px; font-weight: 800; color: #17152E">1.07×</div>
-<div style="margin-top: 4px; font-size: 18px; line-height: 1.4; color: #4A4966">Cards and buttons. Long lists use 1.02× with a tint instead.</div>
-</div>
-
-
-<div style="border-radius: 22px; background: #FFFFFF; padding: 20px 24px">
-<div style="font-size: 15px; font-weight: 800; letter-spacing: 0.12em; color: #74738E">RING</div>
-<div style="margin-top: 4px; font-size: 26px; font-weight: 800; color: #17152E">4 px white + 4 px blue</div>
-<div style="margin-top: 4px; font-size: 18px; line-height: 1.4; color: #4A4966">Clear on the white panel and on the plum cards alike.</div>
-</div>
-
-
-<div style="border-radius: 22px; background: #FFFFFF; padding: 20px 24px">
-<div style="font-size: 15px; font-weight: 800; letter-spacing: 0.12em; color: #74738E">LIFT</div>
-<div style="margin-top: 4px; font-size: 26px; font-weight: 800; color: #17152E">Soft blue shadow</div>
-<div style="margin-top: 4px; font-size: 18px; line-height: 1.4; color: #4A4966">Only under the focused card, so the eye finds it fast.</div>
-</div>
-
-
-<div style="border-radius: 22px; background: #FFFFFF; padding: 20px 24px">
-<div style="font-size: 15px; font-weight: 800; letter-spacing: 0.12em; color: #74738E">PAGE CHANGE</div>
-<div style="margin-top: 4px; font-size: 26px; font-weight: 800; color: #17152E">250 ms</div>
-<div style="margin-top: 4px; font-size: 18px; line-height: 1.4; color: #4A4966">Fade plus a 12 px slide in the direction you pressed.</div>
-</div>
-
-
-<div style="border-radius: 22px; background: #FFFFFF; padding: 20px 24px">
-<div style="font-size: 15px; font-weight: 800; letter-spacing: 0.12em; color: #74738E">HELD ARROW</div>
-<div style="margin-top: 4px; font-size: 26px; font-weight: 800; color: #17152E">No easing</div>
-<div style="margin-top: 4px; font-size: 18px; line-height: 1.4; color: #4A4966">Holding an arrow jumps focus without animation, so it keeps up.</div>
-</div>
-
-
-<div style="border-radius: 22px; background: #FFFFFF; padding: 20px 24px">
-<div style="font-size: 15px; font-weight: 800; letter-spacing: 0.12em; color: #74738E">REDUCE MOTION</div>
-<div style="margin-top: 4px; font-size: 26px; font-weight: 800; color: #17152E">Ring only</div>
-<div style="margin-top: 4px; font-size: 18px; line-height: 1.4; color: #4A4966">If Android's remove animations is on: no grow, no slide.</div>
-</div>
-
-</section>
+<section aria-label="Each focus style" style="margin-top: 28px; display: flex; flex-wrap: wrap; gap: 24px"><div style="width: 268px; box-sizing: border-box; border-radius: 26px; background: var(--panel); padding: 22px 24px"><h3 style="margin: 0; font-size: 24px; font-weight: 800">Poster</h3><div style="display: flex; justify-content: space-around; align-items: center; height: 170px; margin-top: 10px"><button class="f" aria-label="Poster" style="width: 84px; height: 126px; border-radius: 16px; background: linear-gradient(160deg,#FF9A8B,#B83B5E)"></button><button class="f on" aria-label="Poster" style="width: 84px; height: 126px; border-radius: 16px; background: linear-gradient(160deg,#FF9A8B,#B83B5E)"></button></div><div style="display: flex; justify-content: space-around; font-size: 18px; font-weight: 800; letter-spacing: 0.1em; color: var(--muted)"><span>REST</span><span>FOCUSED</span></div><p style="margin: 10px 0 0; font-size: 20px; line-height: 1.4; color: var(--text2)">Grows 1.07×, blue ring, lifts.</p></div><div style="width: 268px; box-sizing: border-box; border-radius: 26px; background: var(--panel); padding: 22px 24px"><h3 style="margin: 0; font-size: 24px; font-weight: 800">App tile</h3><div style="display: flex; justify-content: space-around; align-items: center; height: 170px; margin-top: 10px"><button class="f" aria-label="App tile" style="width: 96px; height: 84px; border-radius: 20px; background: var(--card2); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center"><span role="img" aria-label="Netflix" style="width: 40px; height: 40px; border-radius: 12px; background: #F3D3DF; color: #17152E; font-size: 18px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0">N</span></button><button class="f on" aria-label="App tile" style="width: 96px; height: 84px; border-radius: 20px; background: var(--card2); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center"><span role="img" aria-label="Netflix" style="width: 40px; height: 40px; border-radius: 12px; background: #F3D3DF; color: #17152E; font-size: 18px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0">N</span></button></div><div style="display: flex; justify-content: space-around; font-size: 18px; font-weight: 800; letter-spacing: 0.1em; color: var(--muted)"><span>REST</span><span>FOCUSED</span></div><p style="margin: 10px 0 0; font-size: 20px; line-height: 1.4; color: var(--text2)">Same three signals as posters.</p></div><div style="width: 268px; box-sizing: border-box; border-radius: 26px; background: var(--panel); padding: 22px 24px"><h3 style="margin: 0; font-size: 24px; font-weight: 800">Button</h3><div style="display: flex; justify-content: space-around; align-items: center; height: 170px; margin-top: 10px"><button class="f" style="height: 54px; padding: 0 18px; border-radius: 999px; background: #2A5FF0; color: #FFFFFF; font-size: 20px; font-weight: 800">Rest</button><button class="f on" style="height: 54px; padding: 0 18px; border-radius: 999px; background: #2A5FF0; color: #FFFFFF; font-size: 20px; font-weight: 800">Focus</button></div><div style="display: flex; justify-content: space-around; font-size: 18px; font-weight: 800; letter-spacing: 0.1em; color: var(--muted)"><span>REST</span><span>FOCUSED</span></div><p style="margin: 10px 0 0; font-size: 20px; line-height: 1.4; color: var(--text2)">Play is the biggest button.</p></div><div style="width: 268px; box-sizing: border-box; border-radius: 26px; background: var(--panel); padding: 22px 24px"><h3 style="margin: 0; font-size: 24px; font-weight: 800">List row</h3><div style="display: flex; justify-content: space-around; align-items: center; height: 170px; margin-top: 10px"><button class="r" aria-label="List row" style="width: 104px; height: 60px; border-radius: 16px; background: var(--card2); display: flex; align-items: center; justify-content: center"><span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg,#1E5C57,#7FE0C3)"></span></button><button class="r on" aria-label="List row" style="width: 104px; height: 60px; border-radius: 16px; background: var(--card2); display: flex; align-items: center; justify-content: center"><span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg,#1E5C57,#7FE0C3)"></span></button></div><div style="display: flex; justify-content: space-around; font-size: 18px; font-weight: 800; letter-spacing: 0.1em; color: var(--muted)"><span>REST</span><span>FOCUSED</span></div><p style="margin: 10px 0 0; font-size: 20px; line-height: 1.4; color: var(--text2)">Tint and ring, grows 1.02×.</p></div><div style="width: 268px; box-sizing: border-box; border-radius: 26px; background: var(--panel); padding: 22px 24px"><h3 style="margin: 0; font-size: 24px; font-weight: 800">Page vs focus</h3><div style="display: flex; justify-content: space-around; align-items: center; height: 170px; margin-top: 10px"><span style="position: relative; width: 64px; height: 64px; border-radius: 20px; display: flex; align-items: center; justify-content: center; background: var(--navsel); color: var(--ring)"><span aria-hidden="true" style="position: absolute; left: -16px; top: 14px; width: 6px; height: 36px; border-radius: 3px; background: var(--ring)"></span><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></span><span style="width: 64px; height: 64px; border-radius: 20px; display: flex; align-items: center; justify-content: center; color: var(--muted); box-shadow: 0 0 0 4px var(--ring)"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></span></div><div style="display: flex; justify-content: space-around; font-size: 18px; font-weight: 800; letter-spacing: 0.1em; color: var(--muted)"><span>THIS PAGE</span><span>FOCUSED</span></div><p style="margin: 10px 0 0; font-size: 20px; line-height: 1.4; color: var(--text2)">Fill and side bar mark the page. Only focus gets a ring.</p></div><div style="width: 268px; box-sizing: border-box; border-radius: 26px; background: linear-gradient(165deg, #8A2459 0%, #5A1240 55%, #33092A 100%); color: #FFFFFF; padding: 22px 24px"><h3 style="margin: 0; font-size: 24px; font-weight: 800">On plum cards</h3><div style="display: flex; justify-content: space-around; align-items: center; height: 170px; margin-top: 10px"><span style="width: 104px; height: 60px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: transparent; box-shadow: none; color: #FFFFFF; font-size: 20px; font-weight: 800">Row</span><span style="width: 104px; height: 60px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.18); box-shadow: 0 0 0 4px #fff; color: #FFFFFF; font-size: 20px; font-weight: 800">Row</span></div><div style="display: flex; justify-content: space-around; font-size: 18px; font-weight: 800; letter-spacing: 0.1em; color: #F0D2E2"><span>REST</span><span>FOCUSED</span></div><p style="margin: 10px 0 0; font-size: 20px; line-height: 1.4; color: #F8EAF1">White ring, since blue is hard to see on plum.</p></div></section>
+<section aria-label="Timing" style="margin-top: 28px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 24px"><div style="border-radius: 22px; background: var(--panel); padding: 18px 22px"><div style="font-size: 18px; font-weight: 800; letter-spacing: 0.12em; color: var(--muted)">FOCUS IN</div><div style="margin-top: 4px; font-size: 26px; font-weight: 800">220 ms</div><div style="margin-top: 4px; font-size: 20px; line-height: 1.4; color: var(--text2)">Ease-out (0.23, 1, 0.32, 1): quick start, soft landing.</div></div><div style="border-radius: 22px; background: var(--panel); padding: 18px 22px"><div style="font-size: 18px; font-weight: 800; letter-spacing: 0.12em; color: var(--muted)">FOCUS OUT</div><div style="margin-top: 4px; font-size: 26px; font-weight: 800">160 ms</div><div style="margin-top: 4px; font-size: 20px; line-height: 1.4; color: var(--text2)">Leaves faster than it arrives, so the next card leads.</div></div><div style="border-radius: 22px; background: var(--panel); padding: 18px 22px"><div style="font-size: 18px; font-weight: 800; letter-spacing: 0.12em; color: var(--muted)">ONE RING</div><div style="margin-top: 4px; font-size: 26px; font-weight: 800">Focus only</div><div style="margin-top: 4px; font-size: 20px; line-height: 1.4; color: var(--text2)">Never more than one ring on screen. The page uses a fill.</div></div><div style="border-radius: 22px; background: var(--panel); padding: 18px 22px"><div style="font-size: 18px; font-weight: 800; letter-spacing: 0.12em; color: var(--muted)">RING</div><div style="margin-top: 4px; font-size: 26px; font-weight: 800">4 px gap + 4 px blue</div><div style="margin-top: 4px; font-size: 20px; line-height: 1.4; color: var(--text2)">Blue on light and evening; white on plum cards.</div></div><div style="border-radius: 22px; background: var(--panel); padding: 18px 22px"><div style="font-size: 18px; font-weight: 800; letter-spacing: 0.12em; color: var(--muted)">PAGE CHANGE</div><div style="margin-top: 4px; font-size: 26px; font-weight: 800">250 ms</div><div style="margin-top: 4px; font-size: 20px; line-height: 1.4; color: var(--text2)">Fade plus a 12 px slide in the direction you pressed.</div></div><div style="border-radius: 22px; background: var(--panel); padding: 18px 22px"><div style="font-size: 18px; font-weight: 800; letter-spacing: 0.12em; color: var(--muted)">HELD ARROW</div><div style="margin-top: 4px; font-size: 26px; font-weight: 800">No easing</div><div style="margin-top: 4px; font-size: 20px; line-height: 1.4; color: var(--text2)">Holding an arrow jumps focus without animation.</div></div><div style="border-radius: 22px; background: var(--panel); padding: 18px 22px"><div style="font-size: 18px; font-weight: 800; letter-spacing: 0.12em; color: var(--muted)">REDUCE MOTION</div><div style="margin-top: 4px; font-size: 26px; font-weight: 800">Ring only</div><div style="margin-top: 4px; font-size: 20px; line-height: 1.4; color: var(--text2)">If Android's remove animations is on: no grow, no slide.</div></div><div style="border-radius: 22px; background: var(--panel); padding: 18px 22px"><div style="font-size: 18px; font-weight: 800; letter-spacing: 0.12em; color: var(--muted)">CHECK ON THE TV</div><div style="margin-top: 4px; font-size: 26px; font-weight: 800">Before building</div><div style="margin-top: 4px; font-size: 20px; line-height: 1.4; color: var(--text2)">Focus and text size get checked on your real 55-inch TV first.</div></div></section>
 </div>
 </body>
 </html>
