@@ -15,25 +15,31 @@ button,a{{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:p
 .gl{{background:rgba(22,28,44,.64);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}}
 .f{{position:relative;overflow:hidden;transition:transform 220ms {EO},box-shadow 220ms {EO}}}
 .f::after{{content:'';position:absolute;inset:-2px;border-radius:inherit;background:linear-gradient(105deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.38) 50%,rgba(255,255,255,0) 70%);transform:translateX(-130%);pointer-events:none}}
-.f:hover,.f:focus-visible,.f.on{{transform:translateY(-8px) scale(1.06);box-shadow:0 0 0 4px #FFFFFF,0 28px 60px -12px rgba(0,0,0,.6),0 0 48px rgba(190,215,255,.45);outline:none;z-index:3}}
+.f:hover,.f:focus-visible,.f.on{{transform:translateY(-8px) scale(1.06);box-shadow:0 0 0 4px #0B1220,0 0 0 8px #FFFFFF,0 28px 60px -12px rgba(0,0,0,.6),0 0 48px rgba(190,215,255,.45);outline:none;z-index:3}}
 .f:hover::after,.f:focus-visible::after{{transform:translateX(130%);transition:transform 700ms {EO}}}
 .px{{transition:transform 320ms {EO}}}
 .f:hover .px,.f:focus-visible .px,.f.on .px{{transform:scale(1.08) translate(-5px,-4px)}}
 .r{{transition:background-color 160ms ease-out,box-shadow 160ms ease-out,transform 160ms {EO}}}
-.r:hover,.r:focus-visible,.r.on{{background:rgba(255,255,255,.16);box-shadow:0 0 0 4px #FFFFFF,0 0 32px rgba(190,215,255,.35);transform:translateY(-2px) scale(1.02);outline:none}}
+.r:hover,.r:focus-visible,.r.on{{background:rgba(255,255,255,.16);box-shadow:0 0 0 4px #0B1220,0 0 0 8px #FFFFFF,0 0 32px rgba(190,215,255,.35);transform:translateY(-2px) scale(1.02);outline:none}}
 .n{{transition:box-shadow 160ms ease-out}}
 .n:hover,.n:focus-visible{{box-shadow:0 0 0 4px #FFFFFF;outline:none}}
 .cyc{{animation:cyc 12s infinite}}
 .cyc::after{{animation:sw 12s infinite;animation-delay:inherit}}
-@keyframes cyc{{0%{{transform:none;box-shadow:0 12px 30px -10px rgba(0,0,0,.5);animation-timing-function:{EO}}}1.8%,15%{{transform:translateY(-8px) scale(1.06);box-shadow:0 0 0 4px #FFFFFF,0 28px 60px -12px rgba(0,0,0,.6),0 0 48px rgba(190,215,255,.45)}}15%{{animation-timing-function:ease-out}}16.5%,100%{{transform:none;box-shadow:0 12px 30px -10px rgba(0,0,0,.5)}}}}
+@keyframes cyc{{0%{{transform:none;box-shadow:0 12px 30px -10px rgba(0,0,0,.5);animation-timing-function:{EO}}}1.8%,15%{{transform:translateY(-8px) scale(1.06);box-shadow:0 0 0 4px #0B1220,0 0 0 8px #FFFFFF,0 28px 60px -12px rgba(0,0,0,.6),0 0 48px rgba(190,215,255,.45)}}15%{{animation-timing-function:ease-out}}16.5%,100%{{transform:none;box-shadow:0 12px 30px -10px rgba(0,0,0,.5)}}}}
 @keyframes sw{{0%{{transform:translateX(-130%);animation-timing-function:{EO}}}6%,100%{{transform:translateX(130%)}}}}
 .cr{{animation:cr 6s infinite}}
-@keyframes cr{{0%{{background:transparent;box-shadow:none;transform:none;animation-timing-function:{EO}}}3.6%,30%{{background:rgba(255,255,255,.16);box-shadow:0 0 0 4px #FFFFFF,0 0 32px rgba(190,215,255,.35);transform:translateY(-2px) scale(1.02)}}30%{{animation-timing-function:ease-out}}32.6%,100%{{background:transparent;box-shadow:none;transform:none}}}}
+@keyframes cr{{0%{{background:transparent;box-shadow:none;transform:none;animation-timing-function:{EO}}}3.6%,30%{{background:rgba(255,255,255,.16);box-shadow:0 0 0 4px #0B1220,0 0 0 8px #FFFFFF,0 0 32px rgba(190,215,255,.35);transform:translateY(-2px) scale(1.02)}}30%{{animation-timing-function:ease-out}}32.6%,100%{{background:transparent;box-shadow:none;transform:none}}}}
+.rtf{{opacity:0;transition:opacity 160ms ease-out}}
+.f:hover .rtf,.f:focus-visible .rtf,.f.on .rtf{{opacity:1}}
+.cyc .rtf{{animation:rtv 12s infinite;animation-delay:inherit}}
+@keyframes rtv{{0%{{opacity:0}}1.8%,15%{{opacity:1}}16.5%,100%{{opacity:0}}}}
+.qz{{transition:transform 220ms {EO}}}
+.qz:hover,.qz:focus-visible,.qz.on{{transform:scale(1.9);z-index:6}}
 .pin{{position:absolute;width:44px;height:44px;border-radius:50%;background:#FFB020;color:#17152E;font-weight:800;font-size:22px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 4px #fff,0 6px 14px rgba(0,0,0,.3);z-index:9}}
 .solid .g,.solid .gl{{-webkit-backdrop-filter:none;backdrop-filter:none;background:#1A2133}}
 .solid .gl{{background:#2A3247}}
 @media (prefers-reduced-transparency:reduce){{.g,.gl{{-webkit-backdrop-filter:none;backdrop-filter:none;background:#1A2133}}.gl{{background:#2A3247}}}}
-@media (prefers-reduced-motion:reduce){{.f,.r,.n,.px,.cyc,.cr,.cyc::after{{transition:none;animation:none}}.f:hover,.f:focus-visible,.f.on,.r:hover,.r:focus-visible,.r.on{{transform:none}}.f::after{{display:none}}.f:hover .px,.f.on .px{{transform:none}}}}"""
+@media (prefers-reduced-motion:reduce){{.f,.r,.n,.px,.cyc,.cr,.cyc::after{{transition:none;animation:none}}.f:hover,.f:focus-visible,.f.on,.r:hover,.r:focus-visible,.r.on{{transform:none}}.f::after{{display:none}}.qz:hover,.qz.on{{transform:none}}.f:hover .px,.f.on .px{{transform:none}}}}"""
 FONT = '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">'
 
 T1, T2 = '#FFFFFF', '#E3E8F0'   # primary and secondary text on glass
@@ -75,7 +81,7 @@ def appicon(k, size=44, radius=13, fs=20, ring=None):
 POSTERS = [
  dict(rt='88%', t='Paper Kites', a='N', r='7.9', bg='linear-gradient(160deg,#FF9A8B,#FF6A88 55%,#B83B5E)', shape='<circle cx="125" cy="70" r="36" fill="#FFE3D3"/><path d="M40 150 L75 100 L110 150 L75 210Z" fill="rgba(255,255,255,0.6)"/>'),
  dict(rt='91%', t='Night Shift', a='P', r='8.1', bg='linear-gradient(160deg,#4B3B8F,#211A4A 60%,#0F0C26)', shape='<circle cx="130" cy="60" r="20" fill="#F6E7A8"/><path d="M0 270V190h25v-38h30v50h22v-75h33v62h25v-25h45v106Z" fill="#0B0920"/>'),
- dict(rt='79%', t='Glasshouse', a='Y', r='7.6', bg='linear-gradient(160deg,#7FE0C3,#2E9C83 60%,#11594B)', shape='<circle cx="90" cy="125" r="66" fill="rgba(207,247,234,0.45)"/><path d="M90 72 C140 112 125 178 90 202 C55 178 40 112 90 72Z" fill="#1B6E5C"/>'),
+ dict(rt=None, t='Glasshouse', a='Y', r='7.6', bg='linear-gradient(160deg,#7FE0C3,#2E9C83 60%,#11594B)', shape='<circle cx="90" cy="125" r="66" fill="rgba(207,247,234,0.45)"/><path d="M90 72 C140 112 125 178 90 202 C55 178 40 112 90 72Z" fill="#1B6E5C"/>'),
  dict(rt='72%', t='Salt & Ember', a='N', r='7.4', bg='linear-gradient(160deg,#FFC371,#FF5F6D 55%,#6E1E4B)', shape='<circle cx="90" cy="148" r="50" fill="#FFE9B0"/><path d="M0 200 Q45 175 90 200 T180 200 V270 H0Z" fill="#5A1238"/>'),
  dict(rt='90%', t='Quiet Orbit', a='P', r='8.0', bg='linear-gradient(160deg,#A1C4FD,#5B7FE0 55%,#26306E)', shape='<circle cx="90" cy="115" r="42" fill="rgba(255,255,255,0.88)"/><path d="M15 130 Q90 90 165 130 Q90 155 15 130Z" fill="rgba(255,255,255,0.4)"/>'),
  dict(rt='95%', t='Harbor Lights', a='N', r='8.3', bg='linear-gradient(160deg,#2B1E5C,#A2386A)', shape='<circle cx="120" cy="80" r="30" fill="#FFC7B4"/><path d="M0 210 Q60 185 120 205 T180 200 V270 H0Z" fill="#44103A"/>'),
@@ -155,11 +161,19 @@ def meta(*parts, color=T2, fs=28):
 def chip_rating(r, fs=24):
     return f'<span style="padding: 5px 14px; border-radius: 999px; background: #FFC94D; color: #2A1A00; font-size: {fs}px; font-weight: 800; white-space: nowrap">IMDb ★ {r}</span>'
 
-RTAG = {'imdb': ('IMDb', '#FFC94D', '#2A1A00'), 'rtc': ('RT critics', '#FF8A7A', '#2B0905'), 'rta': ('RT audience', '#FFC2B8', '#2B0905'), 'mc': ('Metacritic', '#9BE3A8', '#0B2A14'), 'lb': ('Letterboxd', '#B5CEFF', '#0B1A3A')}
-LONG_TIDE = [('imdb', '8.4'), ('rtc', '94%'), ('rta', '89%'), ('mc', '82'), ('lb', '4.0')]
+# Our own marks for each rating source (original shapes, not the sites' logos)
+def mark(kind, size=28):
+    if kind == 'imdb':   # a plain star
+        return f'<svg viewBox="0 0 24 24" width="{size}" height="{size}" aria-hidden="true" style="flex-shrink: 0"><path d="M12 2.8l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.6l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" fill="#FFD27A"/></svg>'
+    if kind == 'rtc':    # a ring that fills to the critics percent
+        return f'<svg viewBox="0 0 24 24" width="{size}" height="{size}" aria-hidden="true" style="flex-shrink: 0"><circle cx="12" cy="12" r="8.5" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="3.4"/><circle cx="12" cy="12" r="8.5" fill="none" stroke="#FF9E8F" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="50 54" transform="rotate(-90 12 12)"/></svg>'
+    if kind == 'mc':     # three rising bars
+        return f'<svg viewBox="0 0 24 24" width="{size}" height="{size}" aria-hidden="true" style="flex-shrink: 0"><rect x="3.5" y="13" width="4.4" height="8" rx="1.4" fill="#9BE3A8"/><rect x="9.8" y="8.5" width="4.4" height="12.5" rx="1.4" fill="#9BE3A8"/><rect x="16.1" y="3.5" width="4.4" height="17.5" rx="1.4" fill="#9BE3A8"/></svg>'
+RNAME = {'imdb': 'IMDb', 'rtc': 'Rotten Tomatoes', 'mc': 'Metacritic'}
+LONG_TIDE = [('imdb', '8.4'), ('rtc', '94%'), ('mc', '82')]
 def badge(kind, val):
-    lab, bg, fg = RTAG[kind]
-    return f'<span role="img" aria-label="{lab} {val}" style="display: inline-flex; align-items: center; gap: 10px; height: 46px; box-sizing: border-box; padding: 0 16px 0 5px; border-radius: 999px; background: rgba(22,28,44,.72); border: 1px solid rgba(255,255,255,.16); white-space: nowrap"><span style="padding: 3px 12px; border-radius: 999px; background: {bg}; color: {fg}; font-size: 24px; font-weight: 700">{lab}</span><span style="font-size: 26px; font-weight: 700; color: #FFFFFF">{val}</span></span>'
+    lab = RNAME[kind]
+    return f'<span role="img" aria-label="{lab} {val}" style="display: inline-flex; align-items: center; gap: 10px; height: 50px; box-sizing: border-box; padding: 0 18px 0 12px; border-radius: 999px; background: rgba(22,28,44,.72); border: 1px solid rgba(255,255,255,.16); white-space: nowrap">{mark(kind)}<span style="font-size: 24px; font-weight: 600; color: #E3E8F0">{lab}</span><span style="font-size: 28px; font-weight: 700; color: #FFFFFF">{val}</span></span>'
 def ratings(items, mt=0):
     return f'<div role="group" aria-label="Ratings" style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: {mt}px">' + ''.join(badge(k, v) for k, v in items) + '</div>'
 
@@ -198,14 +212,15 @@ def label(t, mt=0):
     return f'<div style="font-size: 26px; font-weight: 600; color: {T2}; margin-top: {mt}px">{t}</div>'
 
 def poster(p, i, w=168, h=252, cyc=True, title=True):
+    rtf = f'<span class="rtf" style="position: absolute; left: 12px; bottom: 58px; display: flex; align-items: center; gap: 6px; padding: 4px 12px 4px 8px; border-radius: 999px; background: rgba(11,18,32,.82); color: #FFFFFF; font-size: 24px; font-weight: 700" aria-label="Rotten Tomatoes {p["rt"]}">{mark("rtc", 24)}{p["rt"]}</span>' if p.get('rt') else ''
     cls = 'f cyc' if cyc else 'f'
     t = f'<div style="margin-top: 14px; font-size: 26px; font-weight: 600; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{p["t"]}</div>' if title else ''
     return f'''<div style="width: {w}px; flex-shrink: 0">
 <button class="{cls}" aria-label="{p["t"]}, on {APPS[p["a"]][0]}" style="display: block; width: {w}px; height: {h}px; border-radius: 26px; background: {p["bg"]}; animation-delay: {i*2}s; box-shadow: 0 12px 30px -10px rgba(0,0,0,.5); outline: 1px solid rgba(255,255,255,.22); outline-offset: -1px">
 <svg class="px" viewBox="0 0 180 270" width="{w}" height="{h}" aria-hidden="true" style="display: block">{p["shape"]}</svg>
 <span style="position: absolute; left: {w-58}px; top: 12px">{appicon(p["a"], 44, 14, 20, "0 0 0 2px rgba(255,255,255,0.9), 0 4px 10px rgba(0,0,0,0.25)")}</span>
-<span style="position: absolute; left: 12px; bottom: 56px; padding: 4px 12px; border-radius: 999px; background: #FF8A7A; color: #2B0905; font-size: 24px; font-weight: 800" aria-label="Rotten Tomatoes critics {p["rt"]}">RT {p["rt"]}</span>
-<span style="position: absolute; left: 12px; bottom: 12px; padding: 4px 12px; border-radius: 999px; background: #FFC94D; color: #2A1A00; font-size: 24px; font-weight: 800" aria-label="IMDb {p["r"]}">★ {p["r"]}</span>
+{rtf}
+<span style="position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; padding: 4px 12px 4px 8px; border-radius: 999px; background: rgba(11,18,32,.82); color: #FFFFFF; font-size: 24px; font-weight: 700" aria-label="IMDb {p["r"]}">{mark("imdb", 24)}{p["r"]}</span>
 </button>{t}
 </div>'''
 
@@ -213,8 +228,15 @@ LEFT_SCRIM = '<div aria-hidden="true" style="position: absolute; inset: 0; backg
 BOTTOM_SCRIM = '<div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 480px; background: linear-gradient(0deg, rgba(5,9,18,.94) 0%, rgba(5,9,18,.78) 55%, rgba(5,9,18,0) 100%)"></div>'
 
 # ---------------- screens ----------------
-def home():
+def home(cont=True):
     search_pill = f'<button class="f gl" style="height: 64px; padding: 0 28px; border-radius: 999px; color: #FFFFFF; font-size: 26px; font-weight: 600; display: flex; align-items: center; gap: 12px">{ic("mic", 28)}Search</button>'
+    CONT = f'''<section aria-label="Continue watching" class="g" style="position: absolute; left: 1336px; top: 214px; width: 488px; height: 330px; box-sizing: border-box; border-radius: 36px; padding: 32px 36px; display: flex; flex-direction: column">
+{label("Continue")}
+<h2 style="margin: 6px 0 0; font-size: 38px; font-weight: 700; letter-spacing: -0.01em">Night Shift</h2>
+<div style="display: flex; align-items: center; gap: 14px; margin-top: 14px">{appicon("P", 48, 14, 22)}<span style="font-size: 28px; color: {T2}">18 min left</span></div>
+<div aria-hidden="true" style="margin-top: 22px; height: 8px; border-radius: 4px; background: rgba(255,255,255,.18)"><div style="width: 64%; height: 8px; border-radius: 4px; background: #FFFFFF"></div></div>
+<div style="margin-top: auto; display: flex"><button class="f" style="height: 64px; padding: 0 32px; border-radius: 999px; background: #FFFFFF; color: #0B1220; font-size: 26px; font-weight: 700; display: flex; align-items: center; gap: 10px">{ic("play", 24)}Resume</button></div>
+</section>'''
     inner = f'''{LEFT_SCRIM}{BOTTOM_SCRIM}
 {rail("Home")}
 <header style="position: absolute; left: 208px; right: 96px; top: 56px; display: flex; align-items: center; justify-content: space-between">
@@ -225,16 +247,10 @@ def home():
 {label("Tonight's pick, top-rated")}
 <h2 style="margin: 6px 0 0; font-size: 96px; font-weight: 700; letter-spacing: -0.035em; line-height: 1.02">The Long Tide</h2>
 <div style="display: flex; align-items: center; gap: 22px; margin-top: 18px">{meta("2024", "Drama", "2h 11m")}</div>
-{ratings(LONG_TIDE[:4], 18)}
+{ratings(LONG_TIDE, 18)}
 <div style="margin-top: 26px">{watch_on()}</div>
 </section>
-<section aria-label="Continue watching" class="g" style="position: absolute; left: 1336px; top: 214px; width: 488px; height: 330px; box-sizing: border-box; border-radius: 36px; padding: 32px 36px; display: flex; flex-direction: column">
-{label("Continue")}
-<h2 style="margin: 6px 0 0; font-size: 38px; font-weight: 700; letter-spacing: -0.01em">Night Shift</h2>
-<div style="display: flex; align-items: center; gap: 14px; margin-top: 14px">{appicon("P", 48, 14, 22)}<span style="font-size: 28px; color: {T2}">18 min left</span></div>
-<div aria-hidden="true" style="margin-top: 22px; height: 8px; border-radius: 4px; background: rgba(255,255,255,.18)"><div style="width: 64%; height: 8px; border-radius: 4px; background: #FFFFFF"></div></div>
-<div style="margin-top: auto; display: flex"><button class="f" style="height: 64px; padding: 0 32px; border-radius: 999px; background: #FFFFFF; color: #0B1220; font-size: 26px; font-weight: 700; display: flex; align-items: center; gap: 10px">{ic("play", 24)}Resume</button></div>
-</section>
+{CONT if cont else ""}
 <section aria-label="Drama and sci-fi for you" style="position: absolute; left: 208px; right: 96px; top: 640px">
 <div style="display: flex; align-items: baseline; gap: 24px"><h2 style="margin: 0; font-size: 32px; font-weight: 700">Drama and sci-fi for you</h2><span style="font-size: 24px; color: {T2}">Genres you chose, sorted by IMDb rating</span></div>
 <div style="display: flex; gap: 44px; padding: 26px 0 0 4px">
@@ -242,17 +258,30 @@ def home():
 </div>
 </section>
 <div class="gl" style="position: absolute; right: 96px; top: 626px; display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 24px 0 18px; border-radius: 999px; font-size: 24px; font-weight: 600; color: #FFFFFF; white-space: nowrap">{ic("down", 28)}Your apps, inputs and Trending</div>'''
-    pn = pins([('1', 84, 168), ('3', 26, 412), ('7', 1366, 34), ('5', 1124, 400), ('4', 760, 498), ('2', 1318, 624)])
+    pn = pins([('1', 84, 168), ('3', 26, 412), ('7', 1366, 34), ('5', 1004, 404), ('4', 760, 498), ('2', 1318, 624)])
     notes = [
      ('G1', 'The movie is the background', 'Tonight\'s pick fills the screen. Panels are frosted glass floating over it, so the menu feels lighter than solid cards.'),
      ('R7', 'Calmer Home', 'Just Tonight\'s pick, Continue and one row. Apps, inputs and Trending sit one press down.'),
      ('R6', 'Honest picks', 'The row uses genres you choose, sorted by IMDb ratings, with TMDB posters. IMDb has no personal picks.'),
-     ('R9', 'Continue card', 'Shows the app icon and time left only when that app shares them. The bar can\'t take focus.'),
+     ('R9', 'Continue card', 'Shows only when an app shares progress, with its icon and time left. Board 1b shows Home without it.'),
      ('R5', 'One focus at a time', 'Only the moving poster has a ring. It lifts, glows and a light passes across it. The rail marks Home with a fill.'),
      ('G2', 'Readable over the picture', 'A dark wash sits behind text on the left and bottom, so white text stays above 4.5:1 whatever the picture.'),
      ('Q4', 'Where to watch', 'App icons sit inside each poster. OK on a Watch on button opens that app.'),
-     ('Q5', 'Ratings from several sites', 'IMDb, Rotten Tomatoes critics and audience, and Metacritic under the title. Posters show IMDb and Rotten Tomatoes.'),
+     ('Q5', 'Three rating sources', 'IMDb, Rotten Tomatoes and Metacritic under the title, with our own marks. Posters show IMDb, and Rotten Tomatoes while focused.'),
     ]
+    if not cont:
+        pn = pins([('1', 84, 168), ('3', 26, 412), ('7', 1366, 34), ('5', 1004, 404), ('4', 760, 498), ('2', 1318, 624)])
+        notes = [
+         ('R9', 'Nothing to continue', 'This is how Home looks most days. With no Continue card, the movie picture fills the right side, so the screen still feels complete.'),
+         ('R9', 'When it appears', 'The Continue card slides in only when an app shares what you were watching and how much is left. Many apps don\'t.'),
+         ('R7', 'Calmer Home', 'Tonight\'s pick and one row. Apps, inputs and Trending sit one press down.'),
+         ('Q5', 'Three rating sources', 'IMDb, Rotten Tomatoes and Metacritic under the title, each with our own small mark. Posters show the IMDb score only.'),
+         ('R5', 'One focus at a time', 'Only the moving poster has a ring. Its Rotten Tomatoes score appears while it has focus, when there is one.'),
+         ('G2', 'Readable over the picture', 'A dark wash sits behind text on the left and bottom, so white text stays above 4.5:1 whatever the picture.'),
+         ('G6', 'Blurred once', 'Each movie picture is blurred once when it loads, not live, and fades in when Tonight\'s pick changes.'),
+         ('Q4', 'Where to watch', 'App icons sit inside each poster. OK on a Watch on button opens that app.'),
+        ]
+        return screen(bg_tide('e'), inner, pn), notes, '1b · Home, nothing to continue (glass)'
     return screen(bg_tide('h'), inner, pn), notes, '1 · Home (glass)'
 
 def homemore():
@@ -260,8 +289,8 @@ def homemore():
     inputs = [('HDMI 1','PlayStation 5',True),('HDMI 2','Cable box',False),('HDMI 3','Nothing plugged in',False),('Live TV','Antenna',False)]
     itiles = ''.join(f'<button class="f g{" on" if on else ""}" style="width: 380px; height: 124px; box-sizing: border-box; padding: 0 26px; border-radius: 30px; display: flex; align-items: center; gap: 20px; color: #FFFFFF"><span style="width: 64px; height: 64px; border-radius: 20px; background: rgba(255,255,255,.16); display: flex; align-items: center; justify-content: center">{ic("input", 32)}</span><span><span style="display: block; font-size: 28px; font-weight: 700">{a}</span><span style="display: block; font-size: 24px; color: {T2}">{b}</span></span></button>' for a,b,on in inputs)
     trend = [('Harbor Lights','Drama','8.3','N','linear-gradient(135deg,#2B1E5C,#A2386A)','95%'),('The Fifth Bell','Mystery','7.8','P','linear-gradient(135deg,#1E5C57,#7FE0C3)','86%'),('Low Season','Comedy','8.0','Y','linear-gradient(135deg,#FF9A8B,#FFC371)','90%')]
-    trows = ''.join(f'<button class="r g" style="display: flex; align-items: center; gap: 18px; height: 104px; box-sizing: border-box; padding: 0 20px; border-radius: 28px; color: #FFFFFF"><span aria-hidden="true" style="width: 64px; height: 64px; border-radius: 50%; flex-shrink: 0; background: {g}"></span><span style="flex: 1; min-width: 0"><span style="display: block; font-size: 26px; font-weight: 700; white-space: nowrap">{t}</span><span style="display: block; font-size: 24px; color: {T2}">{gn}, ★ {r}, RT {rt}</span></span>{appicon(a, 44, 13, 20)}</button>' for t,gn,r,a,g,rt in trend)
-    h2 = 'margin: 0 0 18px; font-size: 32px; font-weight: 700'
+    trows = ''.join(f'<button class="r g" style="display: flex; align-items: center; gap: 18px; height: 104px; box-sizing: border-box; padding: 0 20px; border-radius: 28px; color: #FFFFFF"><span aria-hidden="true" style="width: 64px; height: 64px; border-radius: 50%; flex-shrink: 0; background: {g}"></span><span style="flex: 1; min-width: 0"><span style="display: block; font-size: 26px; font-weight: 700; white-space: nowrap">{t}</span><span style="display: block; font-size: 24px; color: {T2}">{gn}, IMDb {r}</span></span>{appicon(a, 44, 13, 20)}</button>' for t,gn,r,a,g,rt in trend)
+    h2 = 'margin: 0 0 28px; font-size: 32px; font-weight: 700'
     inner = f'''{rail("Home")}
 <main style="position: absolute; left: 208px; right: 96px; top: 56px; display: flex; flex-direction: column; gap: 34px">
 <div style="display: flex; align-items: center; justify-content: space-between"><div><h1 style="margin: 0; font-size: 44px; font-weight: 700; letter-spacing: -0.02em">Home</h1><p style="margin: 6px 0 0; font-size: 28px; color: {T2}">One press down from the first row</p></div>{status()}</div>
@@ -276,9 +305,9 @@ def homemore():
      ('G3', 'The picture steps back', 'Scrolling down blurs and darkens the backdrop, so the glass tiles read clearly. The blur is one still picture, made once.'),
      ('Q2', 'Only your apps', 'Tiles show the apps you keep. Extras are handled on the Apps screen checklist.'),
      ('Q4', 'Apps keep their look', 'Each app opens in its own design. Only its tile here matches ours.'),
-     ('Q5', 'Trending is labeled', 'Trending uses IMDb ratings, shows the Rotten Tomatoes score too, and says it isn\'t personal.'),
+     ('Q5', 'Trending is labeled', 'Trending uses IMDb ratings and says it isn\'t personal.'),
      ('R5', 'One focus at a time', 'HDMI 1 is the only thing with a ring. The rail marks Home with a fill.'),
-     ('R8', 'Names are samples', 'Input names like PlayStation 5 come from the TV\'s own labels, which you can rename.'),
+     ('R8', 'Check on the real TV', 'Input names come from the TV\'s own labels. Switching HDMI from our app gets tested on your TCL first.'),
     ]
     return screen(bg_tide('m', blur=40, dim=.45), inner, pn), notes, '2 · Home, scrolled down (glass)'
 
@@ -310,15 +339,15 @@ def search():
 <section aria-label="The Long Tide" class="g" style="flex: 1; min-width: 0; align-self: flex-start; box-sizing: border-box; border-radius: 36px; padding: 36px; display: flex; gap: 36px">
 <div style="width: 230px; flex-shrink: 0; display: flex; flex-direction: column; gap: 20px">
 <svg viewBox="0 0 230 345" width="230" height="345" role="img" aria-label="Poster" style="display: block; border-radius: 24px"><defs><linearGradient id="psg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14304A"/><stop offset=".7" stop-color="#C98468"/></linearGradient></defs><rect width="230" height="345" rx="24" fill="url(#psg)"/><circle cx="120" cy="226" r="34" fill="#FFE2BC"/><path d="M0 240 H230 V345 H0Z" fill="#0E2633"/><path d="M160 240 L176 150 h14 l4 90Z" fill="#06101A"/><rect x="174" y="140" width="18" height="12" rx="3" fill="#FFE2A6"/></svg>
-<div class="gl" style="display: flex; align-items: center; gap: 14px; border-radius: 22px; padding: 12px"><span style="border-radius: 10px; overflow: hidden; flex-shrink: 0">{qr_svg(96)}</span><span style="font-size: 24px; line-height: 1.25; color: #FFFFFF">IMDb on your phone</span></div>
+<button class="gl qz" style="display: flex; align-items: center; gap: 14px; border-radius: 22px; padding: 12px; transform-origin: left top; color: #FFFFFF"><span style="border-radius: 10px; overflow: hidden; flex-shrink: 0">{qr_svg(96)}</span><span style="font-size: 24px; line-height: 1.25">IMDb on your phone. OK makes it bigger</span></button>
 </div>
 <div style="flex: 1; min-width: 0">
 <h2 style="margin: 0; font-size: 52px; font-weight: 700; letter-spacing: -0.02em">The Long Tide</h2>
 <div style="display: flex; align-items: center; gap: 22px; margin-top: 14px">{meta("2024", "Drama", "2h 11m")}</div>
-{ratings(LONG_TIDE[:4], 16)}
+{ratings(LONG_TIDE, 16)}
 <p style="margin: 18px 0 0; font-size: 28px; line-height: 1.45; color: {T2}">A keeper's daughter comes home to save her father's lighthouse.</p>
 <div style="margin-top: 22px">{watch_on()}</div>
-<div style="margin-top: 26px; display: flex"><button class="f on" style="height: 80px; padding: 0 40px; border-radius: 999px; background: #FFFFFF; color: #0B1220; font-size: 30px; font-weight: 700; display: flex; align-items: center; gap: 14px">{ic("play", 30)}Play on Netflix</button></div>
+<div style="margin-top: 26px; display: flex"><button class="f on" style="height: 80px; padding: 0 40px; border-radius: 999px; background: #FFFFFF; color: #0B1220; font-size: 30px; font-weight: 700; display: flex; align-items: center; gap: 14px">{ic("play", 30)}Open in Netflix</button></div>
 </div>
 </section>
 </div>
@@ -327,11 +356,11 @@ def search():
     notes = [
      ('R8', 'On-screen keyboard', 'Type with the remote\'s arrows, or hold the mic button and speak.'),
      ('Q7', 'Results in place', 'The best match opens as a glass card here, with rating, plot and where to watch.'),
-     ('R6', 'IMDb on your phone', 'Google TV has no IMDb app or browser, so a QR code opens the IMDb page on your phone.'),
-     ('Q4', 'Play hands over', 'Play on Netflix is the biggest button and jumps into the Netflix app, which keeps its own look.'),
+     ('R6', 'A bigger QR code', 'The code is small from the sofa, so OK on it makes it almost twice as big. Hover it here to see.'),
+     ('Q4', 'Honest button', 'Open in Netflix is the biggest button. It says Open, not Play, because some apps only open to their home, not the exact movie.'),
      ('G3', 'Picture blurred behind', 'While you type, the backdrop is a soft blur, so letters and results stand out on the glass.'),
      ('Q5', 'Ratings from several sites', 'IMDb, Rotten Tomatoes critics and audience, and Metacritic. Poster and where to watch from TMDB.'),
-     ('R5', 'One focus at a time', 'Play on Netflix has the ring. Search in the rail has a fill and a side bar.'),
+     ('R5', 'One focus at a time', 'Open in Netflix has the ring: a dark gap and a white ring, so it shows on a white button.'),
      ('R1', 'Bigger text', 'Keys 28 px, plot 28 px, labels 24 px and up.'),
     ]
     return screen(bg_tide('s', blur=48, dim=.4), inner, pn), notes, '3 · Search (glass)'
@@ -350,23 +379,23 @@ def details():
 {ratings(LONG_TIDE, 16)}
 <p style="margin: 16px 0 0; max-width: 820px; font-size: 28px; line-height: 1.45; color: {T2}">A keeper's daughter comes home to save her father's lighthouse. Quiet, warm and a little funny.</p>
 <div style="display: flex; align-items: center; gap: 18px; margin-top: 24px">
-<button class="f on" style="height: 84px; padding: 0 44px; border-radius: 999px; background: #FFFFFF; color: #0B1220; font-size: 32px; font-weight: 700; display: flex; align-items: center; gap: 14px">{ic("play", 32)}Play on Netflix</button>
+<button class="f on" style="height: 84px; padding: 0 44px; border-radius: 999px; background: #FFFFFF; color: #0B1220; font-size: 32px; font-weight: 700; display: flex; align-items: center; gap: 14px">{ic("play", 32)}Open in Netflix</button>
 <button class="f gl" style="width: 168px; {ghost}">Trailer</button>
 <button class="f gl" style="width: 236px; {ghost}">{ic("plus", 26)}Watchlist</button>
 </div>
 </section>
-<div class="g" style="position: absolute; right: 96px; top: 56px; display: flex; align-items: center; gap: 14px; border-radius: 24px; padding: 12px 22px 12px 12px"><span style="border-radius: 10px; overflow: hidden; flex-shrink: 0">{qr_svg(96)}</span><span style="font-size: 24px; line-height: 1.25">IMDb page<br>on your phone</span></div>
+<button class="g qz" style="position: absolute; right: 96px; top: 56px; display: flex; align-items: center; gap: 16px; border-radius: 24px; padding: 14px 24px 14px 14px; transform-origin: right top; color: #FFFFFF"><span style="border-radius: 12px; overflow: hidden; flex-shrink: 0">{qr_svg(132)}</span><span style="font-size: 24px; line-height: 1.3">IMDb page<br>on your phone<br><span style="color: #E3E8F0">OK makes it bigger</span></span></button>
 <div style="position: absolute; left: 208px; right: 96px; bottom: 48px; display: flex; gap: 32px">
 <section aria-label="Cast" class="g" style="flex: 1; min-width: 0; box-sizing: border-box; border-radius: 36px; padding: 24px 28px"><h2 style="margin: 0 0 8px 6px; font-size: 30px; font-weight: 700">Cast</h2><div style="display: flex; gap: 12px">{ch}</div></section>
 <section aria-label="Where to watch" class="g" style="width: 520px; flex-shrink: 0; box-sizing: border-box; border-radius: 36px; padding: 24px 28px"><h2 style="margin: 0 0 8px 6px; font-size: 30px; font-weight: 700">Where to watch</h2>{wr}</section>
 </div>'''
-    pn = pins([('3', 30, 412), ('7', 1490, 36), ('5', 1362, 316), ('4', 1036, 520)])
+    pn = pins([('3', 30, 412), ('7', 1490, 36), ('5', 1006, 318), ('4', 1036, 520)])
     notes = [
      ('Q7', 'The full view', 'OK on a poster or search result opens this page. The movie\'s picture fills the whole screen behind it.'),
-     ('R6', 'IMDb on your phone', 'The QR code opens the IMDb page and reviews on your phone, since Google TV has no IMDb app.'),
-     ('Q4', 'Play is the biggest button', 'Solid white, so it stands out from the glass buttons. It opens Netflix, which keeps its own look.'),
-     ('Q5', 'Every rating here', 'IMDb, Rotten Tomatoes critics and audience, Metacritic and Letterboxd, as our own badges, not the sites\' logos.'),
-     ('R5', 'One focus at a time', 'Play has the ring. Left and Right move along the buttons, Down goes to Cast.'),
+     ('R6', 'A bigger QR code', 'The code is now larger, and OK on it makes it almost twice the size, about 12 cm wide on your TV. Hover it here to see.'),
+     ('Q4', 'Open in Netflix', 'The biggest button, solid white. It says Open because some apps only open to their home, not the exact movie. Where a link is sure, it says Play.'),
+     ('Q5', 'Three rating sources', 'IMDb, Rotten Tomatoes and Metacritic from the OMDb service, each with our own mark. A score is hidden when OMDb has none.'),
+     ('R5', 'One focus at a time', 'Open in Netflix has the ring: a dark gap and a white ring, so it shows on a white button.'),
      ('G2', 'Readable over the picture', 'Text on the picture sits on a dark wash. Cast and Where to watch sit on glass with a strong tint.'),
      ('Q3', 'Back is one press', 'Back returns to where you were, with focus on the same poster.'),
      ('Q6', 'Light on memory', 'The backdrop is one still picture. A trailer plays only when you press Trailer.'),
@@ -381,16 +410,19 @@ def apps():
     def step(done, lbl):
         return f'<span style="display: flex; align-items: center; gap: 8px; white-space: nowrap">{ic("check" if done else "circle", 28, "#9FF0D4" if done else "#C9D2DE")}<span style="color: {"#FFFFFF" if done else "#C9D2DE"}">{lbl}</span></span>'
     arrow = '<span aria-hidden="true" style="color: #9AA6B8">›</span>'
-    rows = [('Free live TV app','Needs your yes',[True,False,False],True),('Ad screensaver','Needs your yes',[True,False,False],False),('Shopping channel','Turned off',[True,True,True],False)]
+    rows = [('Free live TV app','Yes recorded',[True,True,False],False),('Ad screensaver','Needs your yes',[True,False,False],True),('Shopping channel','Turned off',[True,True,True],False)]
     rh = ''
     for name, st, s, on in rows:
         if st == 'Needs your yes':
             pill = f'<button class="f{" on" if on else ""}" aria-label="{name}: needs your yes" style="width: 230px; flex-shrink: 0; text-align: center; height: 52px; border-radius: 999px; background: #FFC94D; color: #2A1A00; font-size: 24px; font-weight: 700; white-space: nowrap">{st}</button>'
         else:
             pill = f'<span style="padding: 6px 16px; border-radius: 999px; background: rgba(159,240,212,.2); color: #C9F7E6; font-size: 24px; font-weight: 700; white-space: nowrap">{st}</span>'
+        mac = ''
+        if st == 'Yes recorded':
+            mac = f'''<div style="margin-top: 12px; padding: 12px 16px; border-radius: 18px; background: rgba(8,12,22,.6); border: 1px solid rgba(255,255,255,.14)"><div style="font-size: 24px; font-weight: 600; color: {T2}">Next, run this on your Mac:</div><div style="margin-top: 4px; font-family: ui-monospace, Menlo, monospace; font-size: 24px; color: #FFFFFF; word-break: normal">adb shell pm disable-user --user 0 tv.sample.freelive</div></div>'''
         rh += f'''<div style="padding: 14px 18px; border-bottom: 1px solid rgba(255,255,255,.12)">
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px"><span style="font-size: 28px; font-weight: 700; white-space: nowrap">{name}</span>{pill}</div>
-<div style="display: flex; align-items: center; gap: 14px; margin-top: 10px; font-size: 24px; font-weight: 600">{step(s[0], "Safe")}{arrow}{step(s[1], "Your yes")}{arrow}{step(s[2], "Off via your Mac")}</div>
+<div style="display: flex; align-items: center; gap: 14px; margin-top: 10px; font-size: 24px; font-weight: 600">{step(s[0], "Safe")}{arrow}{step(s[1], "Your yes")}{arrow}{step(s[2], "Off via your Mac")}</div>{mac}
 </div>'''
     rh += f'''<div style="padding: 14px 18px"><div style="display: flex; align-items: center; justify-content: space-between; gap: 16px"><span style="font-size: 28px; font-weight: 700">Core system apps</span><span style="padding: 6px 16px; border-radius: 999px; background: rgba(255,255,255,.16); font-size: 24px; font-weight: 700">Locked</span></div><div style="display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 24px; color: #C9D2DE">{ic("lock", 26, "#C9D2DE")}The TV needs these to run</div></div>'''
     inner = f'''{rail("Apps")}
@@ -417,8 +449,8 @@ def apps():
      ('Q2', 'Your yes for each one', 'Nothing is turned off until you say yes to that app.'),
      ('Q2', 'Locked stays locked', 'Core system apps are never offered, since the TV needs them.'),
      ('G4', 'A calm backdrop', 'With no movie to show, the glass sits on soft colour light, so the frosting still has something to blur.'),
-     ('R5', 'One focus at a time', 'The Needs your yes button on Free live TV app has the ring. The rail marks Apps with a fill.'),
-     ('Q4', 'Kept apps keep their look', 'Netflix, YouTube and others open in their own design.'),
+     ('R3', 'Your yes, then the Mac step', 'Pressing Needs your yes records your yes. The row then shows the one command to run on your Mac. The app name is a sample.'),
+     ('R5', 'One focus at a time', 'The Needs your yes button on Ad screensaver has the ring. The rail marks Apps with a fill.'),
      ('Q6', 'Less running in the background', 'Extras that start on their own stop once turned off, which frees memory.'),
     ]
     return screen(bg_aura(), inner, pn), notes, '5 · Apps and bloatware (glass)'
@@ -453,7 +485,7 @@ def settings():
 <div><h2 style="margin: 0; font-size: 30px; font-weight: 700">Memory in use</h2><p style="margin: 6px 0 0; font-size: 24px; line-height: 1.4; color: {T2}">Whole TV, live reading. Sample shown.</p></div>
 </section>
 <section aria-label="About memory" class="g" style="{card}; margin-bottom: 20px; display: flex; gap: 16px; align-items: flex-start">{ic("chip", 34)}<div><h2 style="{h2}">We can't add memory</h2><p style="margin: 6px 0 0; font-size: 26px; line-height: 1.4; color: {T2}">It's fixed. We make room by turning extras off.</p></div></section>
-<section aria-label="Go back to Google TV" class="g" style="{card}"><div style="display: flex; gap: 16px; align-items: flex-start">{ic("undo", 34)}<div><h2 style="{h2}">Go back to Google TV home</h2><p style="margin: 6px 0 0; font-size: 26px; line-height: 1.4; color: {T2}">Turns Google's home back on. Your Mac can too.</p></div></div><button class="f gl" style="margin: 18px 0 0 50px; width: 170px; height: 62px; text-align: center; border-radius: 999px; color: #FFFFFF; font-size: 26px; font-weight: 700">Go back</button></section>
+<section aria-label="Go back to Google TV" class="g" style="{card}"><div style="display: flex; gap: 16px; align-items: flex-start">{ic("undo", 34)}<div style="flex: 1; min-width: 0"><h2 style="{h2}">Go back to Google TV home</h2><p style="margin: 6px 0 0; font-size: 24px; line-height: 1.4; color: {T2}">Our app can't switch Google's home back on by itself. Scan for the one Mac command, or press to show it here.</p><button class="f gl" style="margin-top: 14px; height: 62px; padding: 0 26px; border-radius: 999px; color: #FFFFFF; font-size: 26px; font-weight: 700">Show the Mac step</button></div><button class="gl qz" aria-label="QR code for the steps" style="flex-shrink: 0; border-radius: 14px; padding: 8px; transform-origin: right bottom"><span style="display: block; border-radius: 8px; overflow: hidden">{qr_svg(112)}</span></button></div></section>
 </div>
 </div>
 </main>'''
@@ -461,10 +493,10 @@ def settings():
     notes = [
      ('R4', 'Only what\'s real', 'Total memory stays. The background-app limit and per-app bars are gone, since Android can\'t keep or show them.'),
      ('R4', 'One-time setup', 'Animation speed works after a one-time permission from your Mac. The label says so.'),
-     ('R8', 'Android settings', 'Picture, Sound, Wi-Fi and Inputs open Android\'s own settings pages.'),
-     ('R2', 'A way back', 'Go back turns Google\'s home screen on again. If Home ever breaks, your Mac can do the same with one command.'),
+     ('R8', 'Android settings', 'Picture, Sound, Wi-Fi and Inputs open Android\'s own pages. Each gets checked on your TCL first.'),
+     ('R2', 'A way back that works', 'An app can\'t turn Google\'s home back on, so this card shows the one Mac command, on screen or by QR code on your phone.'),
      ('Q6', 'Can\'t add memory', 'Your TV\'s memory is fixed. We free it up instead.'),
-     ('G5', 'Glass costs speed', 'Live blur makes the TV\'s graphics chip work harder. If it stutters on your 55-inch TV, the same screens switch to solid panels.'),
+     ('G5', 'Glass, made light', 'Each backdrop is blurred once and reused, not live. If it still stutters on your 55-inch TV, the screens switch to solid panels.'),
      ('R5', 'One focus at a time', 'Fast has the ring. The rail marks Settings with a fill.'),
      ('R1', 'Bigger text', 'Settings names 28 px, descriptions 24 to 26 px.'),
     ]
@@ -482,16 +514,16 @@ def motion():
     cur = f'<span style="position: relative; width: 64px; height: 64px; border-radius: 22px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.22)"><span aria-hidden="true" style="position: absolute; left: -16px; top: 16px; width: 6px; height: 32px; border-radius: 3px; background: #FFFFFF"></span>{ic("home", 32, sw=2.4)}</span>'
     foc = f'<span style="width: 64px; height: 64px; border-radius: 22px; display: flex; align-items: center; justify-content: center; color: {T2}; box-shadow: 0 0 0 4px #FFFFFF">{ic("search", 32)}</span>'
     sample = lambda solid: f'<div class="{"solid" if solid else ""}" style="width: 104px; height: 126px; position: relative; border-radius: 22px; overflow: hidden; background: linear-gradient(160deg,#E0936E,#1B3A52)"><div class="g" style="position: absolute; left: 10px; right: 10px; bottom: 10px; height: 60px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700">Aa</div></div>'
-    cards = card('Poster', pst('f'), pst('f on'), 'Lifts, glows, light passes over, art shifts a little.') + card('Glass tile', tile('f'), tile('f on'), 'Same three signals as posters.') + card('Button', btn('f', 'Rest'), btn('f on', 'Focus'), 'Play is solid white and the biggest.') + card('List row', rowb('r'), rowb('r on'), 'Brightens, ring, grows 1.02×.') + \
+    cards = card('Poster', pst('f'), pst('f on'), 'Lifts, glows, light passes over, art shifts a little.') + card('Glass tile', tile('f'), tile('f on'), 'Same three signals as posters.') + card('Button', btn('f', 'Rest'), btn('f on', 'Focus'), 'Dark gap keeps the ring visible on white.') + card('List row', rowb('r'), rowb('r on'), 'Brightens, ring, grows 1.02×.') + \
         f'<div class="g" style="width: 268px; box-sizing: border-box; border-radius: 30px; padding: 22px 24px"><h3 style="margin: 0; font-size: 24px; font-weight: 700">Page vs focus</h3><div style="display: flex; justify-content: space-around; align-items: center; height: 170px; margin-top: 10px">{cur}{foc}</div><div style="display: flex; justify-content: space-around; font-size: 18px; font-weight: 600; color: #C9D2DE"><span>This page</span><span>Focus</span></div><p style="margin: 10px 0 0; font-size: 20px; line-height: 1.4; color: {T2}">Page is a fill and bar, never a ring.</p></div>' + \
         f'<div class="g" style="width: 268px; box-sizing: border-box; border-radius: 30px; padding: 22px 24px"><h3 style="margin: 0; font-size: 24px; font-weight: 700">Less see-through</h3><div style="display: flex; justify-content: space-around; align-items: center; height: 170px; margin-top: 10px">{sample(False)}{sample(True)}</div><div style="display: flex; justify-content: space-around; font-size: 18px; font-weight: 600; color: #C9D2DE"><span>Glass</span><span>Solid</span></div><p style="margin: 10px 0 0; font-size: 20px; line-height: 1.4; color: {T2}">Solid panels if the TV is slow or you turn see-through off.</p></div>'
-    toks = [('Focus in','220 ms','Ease-out (0.23, 1, 0.32, 1): quick start, soft landing.'),('Light pass','700 ms, once','Runs once when focus lands, never loops on the TV.'),('Lift','8 px up, 1.06×','With a soft white glow. List rows lift 2 px, 1.02×.'),('One ring','4 px white','Never more than one on screen. The page uses a fill.'),('Page change','250 ms','Fade plus a 12 px slide in the direction you pressed.'),('Held arrow','No easing','Holding an arrow jumps focus with no lift or light pass.'),('Reduce motion','Ring only','No lift, no light pass, no art shift.'),('Blur budget','2 to 3 panels','Few live blurs at once. Backdrop blur is a still picture. Checked on your 55-inch TV first.')]
+    toks = [('Focus in','220 ms','Ease-out (0.23, 1, 0.32, 1): quick start, soft landing.'),('Light pass','700 ms, once','Runs once when focus lands, never loops on the TV.'),('Lift','8 px up, 1.06×','With a soft white glow. List rows lift 2 px, 1.02×.'),('One ring','Dark gap + white','4 px dark gap, then 4 px white, so it shows on white buttons too. Never more than one.'),('Page change','250 ms','Fade plus a 12 px slide in the direction you pressed.'),('Held arrow','No easing','Holding an arrow jumps focus with no lift or light pass.'),('Reduce motion','Ring only','No lift, no light pass, no art shift.'),('Blur once','400 ms fade','Each backdrop is blurred once when it loads and reused. A new one fades in. Checked on your 55-inch TV.')]
     th = ''.join(f'<div class="g" style="border-radius: 26px; padding: 18px 22px"><div style="font-size: 20px; font-weight: 600; color: #C9D2DE">{l}</div><div style="margin-top: 4px; font-size: 26px; font-weight: 700">{v}</div><div style="margin-top: 4px; font-size: 20px; line-height: 1.4; color: {T2}">{d}</div></div>' for l,v,d in toks)
     return f'''<div style="width: 1920px; height: 1500px; position: relative; overflow: hidden; box-sizing: border-box; padding: 72px 96px; background: #0A1220; color: #FFFFFF">
 <div aria-hidden="true" style="position: absolute; inset: 0">{bg_aura(dim=.1)}</div>
 <div style="position: relative">
 <h1 style="margin: 0; font-size: 52px; font-weight: 700; letter-spacing: -0.02em">7 · Focus and motion (glass)</h1>
-<p style="margin: 10px 0 0; max-width: 1500px; font-size: 26px; line-height: 1.45; color: {T2}">On a TV, “hover” is wherever the remote's focus sits. One thing has focus at a time. It lifts toward you, gets a white ring and soft glow, and a band of light passes across it once. Poster art shifts slightly for depth. Hover any card here to try it.</p>
+<p style="margin: 10px 0 0; max-width: 1500px; font-size: 26px; line-height: 1.45; color: {T2}">On a TV, “hover” is wherever the remote's focus sits. One thing has focus at a time. It lifts toward you, gets a ring (a dark gap, then white) and a soft glow, and a band of light passes across it once. Poster art shifts slightly for depth. Hover any card here to try it.</p>
 <section aria-label="Live demo" class="g" style="margin-top: 32px; border-radius: 36px; padding: 28px 40px 40px; display: flex; gap: 56px">
 <div style="flex: 1; min-width: 0"><h2 style="margin: 0; font-size: 28px; font-weight: 700">Live: focus moving along a row</h2><p style="margin: 4px 0 30px; font-size: 22px; color: {T2}">Plays by itself here. On the TV, each press of Right moves it one step.</p><div style="display: flex; gap: 30px; padding-left: 8px">{demo}</div></div>
 <div style="width: 470px; flex-shrink: 0"><h2 style="margin: 0; font-size: 28px; font-weight: 700">Live: a list</h2><p style="margin: 4px 0 16px; font-size: 22px; color: {T2}">Rows brighten and ring, and grow only a touch.</p>{rows}</div>
@@ -501,8 +533,8 @@ def motion():
 </div>
 </div>'''
 
-SCREENS = [('HomeGlass', home), ('HomeMoreGlass', homemore), ('SearchGlass', search), ('DetailsGlass', details), ('AppsGlass', apps), ('SettingsGlass', settings)]
-TITLES = {'HomeGlass': '1 · Home (glass)', 'HomeMoreGlass': '2 · Home, scrolled down (glass)', 'SearchGlass': '3 · Search (glass)', 'DetailsGlass': '4 · Movie details (glass)', 'AppsGlass': '5 · Apps and bloatware (glass)', 'SettingsGlass': '6 · Settings (glass)', 'MotionGlass': '7 · Focus and motion (glass)'}
+SCREENS = [('HomeGlass', home), ('HomeEmptyGlass', lambda: home(False)), ('HomeMoreGlass', homemore), ('SearchGlass', search), ('DetailsGlass', details), ('AppsGlass', apps), ('SettingsGlass', settings)]
+TITLES = {'HomeGlass': '1 · Home (glass)', 'HomeEmptyGlass': '1b · Home, nothing to continue (glass)', 'HomeMoreGlass': '2 · Home, scrolled down (glass)', 'SearchGlass': '3 · Search (glass)', 'DetailsGlass': '4 · Movie details (glass)', 'AppsGlass': '5 · Apps and bloatware (glass)', 'SettingsGlass': '6 · Settings (glass)', 'MotionGlass': '7 · Focus and motion (glass)'}
 
 def board(scr, notes, title):
     return f'<div style="width: 1920px; height: 1500px; position: relative; overflow: hidden; background: #0D1320">\n{scr}\n{band(title, notes)}\n</div>'
