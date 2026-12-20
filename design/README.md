@@ -1,51 +1,82 @@
-# Android TV makeover: design review 2
+# Android TV makeover: design review, glass version
 
-This folder is the second **design only** proposal for a custom home screen (launcher) on a TCL 55" Google TV. There is no TV code here and nothing has been installed on the TV. It reworks [design review 1](https://github.com/SamPraneeth/AndriodTVMakeOver/tree/design-review-1/design) around tv-reviewer's ten points and a second-opinion review. Compare the two branches side by side.
+This folder is a **design only** alternative look for the custom home screen (launcher) on a TCL 55" Google TV. There is no TV code here and nothing has been installed on the TV.
 
-The look keeps the same identity as review 1: airy lavender, a white panel, plum feature cards and rounded corners, an original design inspired by the style of a Dribbble "Music Player" shot. No artwork from that shot is copied.
+It has the same screens, the same content and every fix from [design review 2](https://github.com/SamPraneeth/AndriodTVMakeOver/tree/design-review-2/design). Only the look changes: frosted, see-through panels float over a full-screen movie picture, with soft light edges and a lift toward you on focus. Compare this branch with `design-review-2` and pick the one you like better.
+
+It is an original design inspired by the frosted-glass style of TV home screens such as Apple's. No Apple screens, icons, wallpapers, logos or names are used. The backdrop is drawn from simple shapes (a lighthouse at dusk for the sample movie), and the type is Inter, a free font.
 
 **All titles, posters, cast names, ratings, input names and app icons are samples.** Posters are drawn shapes and app icons are lettered placeholders (N, P, Y, ...). In the real build, each app's icon would be the icon already installed on the TV.
 
-> **Before any build:** focus visibility and text size get checked on the real 55-inch TV from the sofa. Screenshots on a laptop can't show how this reads from 3 m away.
+> **Before any build:** glass, focus and text size get checked on the real 55-inch TV from the sofa. Live blur is the most demanding part of this look (see Speed below).
 
-## What changed, by review point
+## The glass look
 
-| # | Review point | What changed |
-|---|--------------|--------------|
-| 1 | Text too small for 3 m | Body text 28 px and up, labels 24 px and up, titles 44 to 64 px. Words were cut to fit (the Search plot is one line). |
-| 2 | Replacing the home screen is risky | Settings has a **Go back to Google TV home** card. The design notes say the Mac can turn Google's home back on with one command if Home ever breaks. Design only: nothing is done on the TV. |
-| 3 | Bloatware switches promise too much | The Apps screen shows a **checklist per extra**: Safe, Your yes, Off via your Mac. "Needs your yes", "Turned off" and "Locked" labels stay. A note says updates or a factory reset can bring extras back. |
-| 4 | Some settings can't be built | Removed the background-app limit and the per-app memory bars. Kept total memory. Animation speed is marked **Needs one-time setup**. |
-| 5 | Focus and "you are here" look the same | One ring per screen, for focus only. The current page in the rail has a fill and a side bar. The focus sheet shows the difference. |
-| 6 | IMDb features overpromise | "Recommended for you" became **Drama and sci-fi for you** (genres the owner picks, sorted by IMDb ratings, TMDB posters). Trending says it isn't personal. "Open in IMDb" became a **QR code** that opens the IMDb page on the owner's phone. The alternative (send the link to the phone) is noted. |
-| 7 | Home too busy and bright | Home's first view is Tonight's pick, a Continue card and one row. Apps, inputs and Trending are one press down (screen 2). The sidebar is icons only. Every screen has an **evening (dark) version** in the same lavender and plum palette. |
-| 8 | Missing TV basics | **HDMI inputs** and Live TV on the scrolled-down Home. **Android settings** shortcuts (Picture, Sound, Wi-Fi, Inputs). An **on-screen keyboard** on Search. |
-| 9 | "Watching in" bar | Became a **Continue** card that shows only when the app shares progress. It keeps the app icon the owner asked for. The progress bar can't take focus. |
-| 10 | Grey text contrast | Grey text on light backgrounds uses #5D5C78 (passes 4.5:1). |
+| Part | How it looks |
+|------|--------------|
+| Backdrop | The movie's own picture fills the screen. On Search and Home scrolled down it is blurred and darkened, so text on top stands out. With no movie (Apps, Settings) it is soft colour light. |
+| Panels | Dark frosted glass: 67% dark tint, 36 px blur, a thin light edge and a highlight along the top. Small buttons and chips use a lighter version. |
+| Text | White, and a light grey (#E3E8F0) for secondary lines. Inter 600 to 700 for titles, 500 for body. |
+| Colour | Kept quiet: white, the movie's own colours, amber only for IMDb ratings and "Needs your yes". |
+| Play | Solid white, and the biggest button wherever it appears, so it never looks like just another glass button. |
 
-From the second-opinion review: the status area (Wi-Fi, time) is quieter, **Play on Netflix** is the largest button on the details and search screens, and the QR code and secondary buttons are toned down.
+## Focus (the hover animation)
 
-Kept from review 1: the focus timing spec, the plum card contrast, the "Needs your yes" and "Locked" labels, the "We can't add memory" note, where to watch on Home, and app icons inside the poster cards.
+One thing has focus at a time, and it shows it three ways, all at once:
+
+1. **Lift:** it moves 8 px toward you and grows to 1.06× (list rows: 2 px and 1.02×). 220 ms, ease-out (0.23, 1, 0.32, 1).
+2. **Glow:** a 4 px white ring with a soft white glow. This is the only ring on screen.
+3. **Light pass:** a band of light sweeps across it once (700 ms) when focus lands. Poster art also shifts a few pixels for depth.
+
+The current page in the sidebar is a filled icon with a side bar, never a ring. If the TV's "remove animations" setting is on, focus shows the ring only: no lift, light pass or art shift. Holding an arrow jumps focus with no animation.
+
+## Contrast check
+
+Glass over a picture can make text hard to read, so every piece of text on the six TV screens was measured against what is really behind it. The check renders each screen with the text hidden, then compares each text colour with the lightest 2% of pixels under that text (the worst case). The script is in [tools/](tools/).
+
+| Screen | Texts checked | Lowest contrast | Where |
+|--------|---------------|-----------------|-------|
+| 1 · Home | 40 | 9.7:1 | "Continue" label |
+| 2 · Home, scrolled down | 36 | 7.3:1 | "Inputs" heading |
+| 3 · Search | 51 | 9.3:1 | keyboard keys |
+| 4 · Movie details | 34 | 8.2:1 | plot text on the picture |
+| 5 · Apps and bloatware | 47 | 4.9:1 | "Your apps" label |
+| 6 · Settings | 25 | 6.5:1 | subtitle |
+
+Every text passes 4.5:1. To stay safe with any movie picture, text that sits straight on the picture has a dark wash behind it (left and bottom of Home and Details), and the panel tint is strong enough that white text on a panel still passes 6.3:1 even if the picture behind it were pure white (grey text 5.1:1).
+
+## Speed on the TV
+
+Live blur makes the TV's graphics chip work harder than solid panels, and Google TV sets have modest chips. The design keeps the cost down:
+
+- The blurred backdrop on Search and Home scrolled down is one still picture, blurred once, not a live blur.
+- Only two or three live glass panels are on screen at once.
+- No video plays behind the glass. A trailer plays only when you press Trailer.
+
+This would be tested on the real 55" set first. If it stutters, the same screens switch to **solid panels** (the reduced-transparency version below), which keeps the layout and contrast.
+
+## Reduced transparency
+
+There is a solid version of every panel: the same layout with a solid dark fill (#1A2133) and no blur. It is used when the TV is too slow for live blur, or when see-through effects are turned off. In the HTML it follows `prefers-reduced-transparency`, and the focus sheet (screen 7) shows glass and solid side by side.
 
 ## The screens
 
-Each screen has a TV view at 1920x1080 and a "board" picture with the design notes underneath. Orange pins (Q) point to the owner's questions; blue badges (R) in the notes point to review points.
+Each screen has a TV view at 1920x1080 and a "board" picture with the design notes underneath. Orange pins (Q) point to the owner's questions. In the notes, blue badges (R) are review points from review 2 and teal badges (G) are notes about the glass look.
 
-| # | Screen | Light | Evening (dark) |
-|---|--------|-------|----------------|
-| 1 | Home | [picture](png/1-home.png) · [board](png/1-home-board.png) | [picture](png/1-home-evening.png) · [board](png/1-home-evening-board.png) |
-| 2 | Home, scrolled down | [picture](png/2-home-scrolled.png) · [board](png/2-home-scrolled-board.png) | [picture](png/2-home-scrolled-evening.png) · [board](png/2-home-scrolled-evening-board.png) |
-| 3 | Search | [picture](png/3-search.png) · [board](png/3-search-board.png) | [picture](png/3-search-evening.png) · [board](png/3-search-evening-board.png) |
-| 4 | Movie details | [picture](png/4-details.png) · [board](png/4-details-board.png) | [picture](png/4-details-evening.png) · [board](png/4-details-evening-board.png) |
-| 5 | Apps and bloatware | [picture](png/5-apps.png) · [board](png/5-apps-board.png) | [picture](png/5-apps-evening.png) · [board](png/5-apps-evening-board.png) |
-| 6 | Settings | [picture](png/6-settings.png) · [board](png/6-settings-board.png) | [picture](png/6-settings-evening.png) · [board](png/6-settings-evening-board.png) |
+| # | Screen | TV view | Board with notes |
+|---|--------|---------|------------------|
+| 1 | Home | [picture](png/1-home.png) | [board](png/1-home-board.png) |
+| 2 | Home, scrolled down | [picture](png/2-home-scrolled.png) | [board](png/2-home-scrolled-board.png) |
+| 3 | Search | [picture](png/3-search.png) | [board](png/3-search-board.png) |
+| 4 | Movie details | [picture](png/4-details.png) | [board](png/4-details-board.png) |
+| 5 | Apps and bloatware | [picture](png/5-apps.png) | [board](png/5-apps-board.png) |
+| 6 | Settings | [picture](png/6-settings.png) | [board](png/6-settings-board.png) |
 | 7 | Focus and motion | (board only) | [board](png/7-motion-board.png) |
 
 ## Pictures
 
 ### 1 · Home
 ![Home](png/1-home.png)
-![Home, evening](png/1-home-evening.png)
 
 ### 2 · Home, scrolled down
 ![Home, scrolled down](png/2-home-scrolled.png)
@@ -65,23 +96,17 @@ Each screen has a TV view at 1920x1080 and a "board" picture with the design not
 ### 7 · Focus and motion
 ![Focus and motion](png/7-motion-board.png)
 
-## The owner's questions
+## What stayed the same as review 2
 
-1. **Template**: our own launcher in the style of the chosen design template.
-2. **Bloatware**: remove the TCL and Google extras, one at a time, each only after the owner says yes.
-3. **Our own app screens**: Home, Search, Details, Apps and Settings are screens of this one launcher.
-4. **Restyling other apps**: Netflix, YouTube and others keep their own design. Only their tiles use this style.
-5. **IMDb on Home**: IMDb ratings sort the picks; posters, cast and where to watch come from TMDB.
-6. **Smooth, less RAM**: no autoplay video, extras off, animation speed after one-time setup, total memory reading.
-7. **Search with IMDb info from Home**: results open as a movie card in place, with a QR code for the IMDb page.
+All ten review points: text 28 px and up (labels 24 px and up), the Go back to Google TV home card, the extras checklist (Safe, Your yes, Off via your Mac), total memory only, animation speed marked Needs one-time setup, one focus ring with the current page as a fill and side bar, Drama and sci-fi for you, Trending marked as not personal, IMDb as a QR code, a calm Home (Tonight's pick, Continue and one row), HDMI inputs, Android settings shortcuts, the on-screen keyboard, the Continue card with the app icon only when progress exists, app icons inside poster cards, and the We can't add memory note.
 
 ## What to look at in review
 
-- Is the first view of Home calm enough, and is Play always the most obvious action?
-- Is there ever more than one ring on screen?
-- Does the evening version work in a dark room without losing the plum identity?
-- Anything here a Google TV launcher still can't do.
+- Which look is better on a TV from the sofa: version 2's lavender and plum, or this glass one?
+- Is text on the glass and on the picture easy to read?
+- Is there ever more than one ring on screen, and does Play always stand out?
+- Is the movie picture behind the menu nice to have, or a distraction?
 
 ## How the pictures were made
 
-The PNGs were drawn from the same HTML with a print-style renderer (WeasyPrint), not a full browser, so small spacing details can differ from a browser. The [screens/](screens/) pages are the reference: open them in a desktop browser at 1920 px wide and hover cards to see the focus animations. [screens/index.html](screens/index.html) links them all. [source/](source/) holds the design canvas files (`*.dc.html` plus `canvas.json`, version 1 and 2), which need the design tool's runtime to open.
+The PNGs were drawn in a headless Chromium browser from the same HTML, so the blur and glass show as a browser draws them. The [screens/](screens/) pages are the reference: open them in a desktop browser at 1920 px wide and hover cards to see the focus animations. [screens/index.html](screens/index.html) links them all. [source/](source/) holds the design canvas files (`*Glass.dc.html` plus the canvas's `canvas.json`, which also lists the version 1 and 2 boards kept on the other branches). [tools/](tools/) has the generator (`glass.py`) and the contrast check (`contrast.js`, `contrast.py`).
