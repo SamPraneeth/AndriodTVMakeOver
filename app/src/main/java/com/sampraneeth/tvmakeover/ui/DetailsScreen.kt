@@ -1,0 +1,128 @@
+package com.sampraneeth.tvmakeover.ui
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import com.sampraneeth.tvmakeover.core.CatalogUrls
+import com.sampraneeth.tvmakeover.core.Place
+import com.sampraneeth.tvmakeover.core.Providers
+import com.sampraneeth.tvmakeover.core.Ratings
+import com.sampraneeth.tvmakeover.core.Title
+import com.sampraneeth.tvmakeover.data.CatalogRepository
+
+/** A movie or series: scores, plot, where to watch in India, the US and the UK, and the IMDb page as a QR code. */
+@Composable
+fun DetailsScreen(start: Title, region: String, repo: CatalogRepository, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val title by produceState(start, start.key) {
+        value = start
+        value = repo.enrich(start)
+    }
+    val back = remember { FocusRequester() }
+    LaunchedEffect(start.key) {
+        repeat(3) {
+            withFrameNanos { }
+            runCatching { back.requestFocus() }
+        }
+    }
+
+    Row(
+        Modifier.fillMaxSize().padding(start = Tokens.ContentStart, end = Tokens.ContentEnd, top = Tokens.ContentTop, bottom = Tokens.ContentBottom),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            PillButton("Back", Glyph.Back, focusRequester = back, onClick = onBack)
+            Gap(16.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Poster(title, Modifier.size(110.dp, 165.dp).clip(RoundedCornerShape(12.dp)))
+                Column(Modifier.weight(1f)) {
+                    T(title.name, 34.sp, weight = FontWeight.ExtraBold, maxLines = 2)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 2.dp)) {
+                        metaLine(title).forEach { T(it, 15.sp, color = Tokens.TextSecondary) }
+                    }
+                    Gap(10.dp)
+                    val scores = title.scores
+                    if (scores != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Ratings.badges(scores, Place.Hero).forEach { RatingBadge(it) }
+                        }
+                    } else {
+                        T("Looking up scores", 13.sp, color = Tokens.TextSecondary)
+                    }
+                    Gap(10.dp)
+                    T(title.overview.ifBlank { "No plot summary yet." }, 15.sp, maxLines = 3)
+                }
+            }
+            Gap(16.dp)
+            val offer = (title.offers[region] ?: title.offers["US"]).orEmpty().firstOrNull { Providers.forId(it.providerId)?.packageName != null }
+            if (offer != null) {
+                PillButton("Open in ${Providers.app(offer).name}", null, white = true) { openOffer(context, offer.providerId, offer.providerName) }
+                Gap(16.dp)
+            }
+            Spacer(Modifier.weight(1f))
+            WhereToWatchPanel(title, Modifier.fillMaxWidth().glass(20.dp).padding(16.dp))
+        }
+        Column(Modifier.width(210.dp).padding(top = 56.dp)) {
+            val page = CatalogUrls.imdbPage(title.imdbId)
+            if (page != null) ImdbQrCard(page)
+        }
+    }
+}
+
+/** The IMDb page as a QR code for the phone. OK makes it about 1.9 times bigger. */
+@Composable
+fun ImdbQrCard(url: String, modifier: Modifier = Modifier) {
+    var big by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (big) 1.9f else 1f, tween(Tokens.FOCUS_MS, easing = Tokens.Ease), label = "qr")
+    Row(
+        modifier.zIndex(2f).fillMaxWidth().glass(16.dp).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            Modifier
+                .size(64.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = TransformOrigin(0f, 0f)
+                }
+                .tvFocus(8.dp, lift = 1f) { big = !big }
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color.White)
+                .padding(4.dp),
+        ) { QrCode(url, Modifier.fillMaxSize()) }
+        T("IMDb page on your phone. OK makes it bigger.", 13.sp, maxLines = 4)
+    }
+}

@@ -7,10 +7,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
@@ -24,21 +26,54 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import com.sampraneeth.tvmakeover.core.BackAction
 import com.sampraneeth.tvmakeover.core.BackPolicy
 import com.sampraneeth.tvmakeover.core.Page
+import com.sampraneeth.tvmakeover.core.ScreenFit
+import com.sampraneeth.tvmakeover.core.Title
 import com.sampraneeth.tvmakeover.data.AppRepository
 import com.sampraneeth.tvmakeover.data.Backdrop
 import com.sampraneeth.tvmakeover.data.BackdropRenderer
+import com.sampraneeth.tvmakeover.data.CatalogRepository
+import com.sampraneeth.tvmakeover.data.HomePicks
 import com.sampraneeth.tvmakeover.data.TvInputItem
 import com.sampraneeth.tvmakeover.data.TvInputs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
+import kotlin.random.Random
+
+/** False while another app is in front, so timers stop waking the TV. */
+val LocalResumed = compositionLocalOf<State<Boolean>> { mutableStateOf(true) }
+
+/**
+ * The whole launcher. [freshStart] goes up each time the TV comes back on (or
+ * the launcher starts), which picks a new Tonight's pick, new rows and a new
+ * background. [homePressed] goes up when Home is pressed while it's open.
+ */
+@Composable
+fun LauncherRoot(
+    repo: AppRepository,
+    catalog: CatalogRepository,
+    resumed: State<Boolean>,
+    freshStart: Int,
+    homePressed: Int,
+) {
+    // Draw the 960 x 540 dp design at whatever size the TV reports, so nothing
+    // runs off the edge, then keep content inside safe margins (see Tokens).
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val system = LocalDensity.current
+        val fit = Density(ScreenFit.density(constraints.maxWidth), ScreenFit.fontScale(system.fontScale))
+        CompositionLocalProvider(LocalDensity provides fit) {
+            Launcher(repo, catalog, resumed, freshStart, homePressed)
+        }
+    }
+}
 
 @Composable
-fun LauncherRoot(repo: AppRepository, resumed: State<Boolean>) {
+private fun Launcher(repo: AppRepository, catalog: CatalogRepository, resumed: State<Boolean>, freshStart: Int, homePressed: Int) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("launcher", Context.MODE_PRIVATE) }
     var solid by remember { mutableStateOf(prefs.getBoolean(KEY_SOLID, false)) }
@@ -62,14 +97,25 @@ fun LauncherRoot(repo: AppRepository, resumed: State<Boolean>) {
             TvInputs.unwatch(context, callback)
         }
     }
-    val backdrop by produceState<Backdrop?>(null) {
-        value = withContext(Dispatchers.Default) { BackdropRenderer.get() }
+
+    // New picks, trending and background on every fresh start.
+    val backgroundIndex = remember(freshStart) { Random.nextInt(BackdropRenderer.COUNT) }
+    val backdrop by produceState<Backdrop?>(null, backgroundIndex) {
+        value = withContext(Dispatchers.Default) { BackdropRenderer.get(backgroundIndex) }
     }
+    val picks by produceState<HomePicks?>(null, freshStart) { value = catalog.homePicks() }
+    val trending by produceState<List<Title>>(emptyList(), freshStart) { value = catalog.trending() }
 
     var page by remember { mutableStateOf(Page.Home) }
     var nav by remember { mutableStateOf(NavItem.Home) }
     var homeLower by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<HomeTarget?>(HomeTarget.Hero) }
+    var details by remember { mutableStateOf<Title?>(null) }
+    var openedKey by remember { mutableStateOf<String?>(null) }
+    val userMoved = remember { mutableStateOf(false) }
+    var detailsFrom by remember { mutableStateOf(Page.Home) }
+    var focusSearchKeys by remember { mutableStateOf(false) }
+    val search = remember { SearchState() }
     val progress by animateFloatAsState(
         if (homeLower) 1f else 0f,
         tween(if (reduce) 0 else Tokens.FADE_MS, easing = Tokens.Ease),
@@ -78,13 +124,52 @@ fun LauncherRoot(repo: AppRepository, resumed: State<Boolean>) {
 
     fun goHome(target: HomeTarget) {
         page = Page.Home
+        details = null
         homeLower = target == HomeTarget.Inputs || target == HomeTarget.Apps
+        userMoved.value = false
         pending = target
     }
 
-    // Back never closes the launcher: it goes Home, then to the top of Home.
+    fun open(t: Title) {
+        detailsFrom = if (page == Page.Details) detailsFrom else page
+        openedKey = t.key
+        details = t
+        page = Page.Details
+    }
+
+    fun closeDetails() {
+        details = null
+        when (detailsFrom) {
+            Page.Search -> {
+                page = Page.Search
+                focusSearchKeys = true
+            }
+            else -> {
+                val lower = homeLower
+                goHome(HomeTarget.Opened)
+                homeLower = lower
+            }
+        }
+    }
+
+    LaunchedEffect(homePressed) {
+        if (homePressed > 0) {
+            nav = NavItem.Home
+            goHome(HomeTarget.Hero)
+        }
+    }
+    LaunchedEffect(freshStart) {
+        if (freshStart > 0 && page == Page.Home) {
+            userMoved.value = false
+            pending = HomeTarget.Hero
+        }
+    }
+
+    // Back never closes the launcher: Details goes back to where it came from,
+    // other pages go Home, then to the top of Home.
     BackHandler {
         when (BackPolicy.onBack(page, homeLower)) {
+            BackAction.CloseDetails -> closeDetails()
             BackAction.GoHome -> {
                 nav = NavItem.Home
                 goHome(HomeTarget.Hero)
@@ -97,7 +182,8 @@ fun LauncherRoot(repo: AppRepository, resumed: State<Boolean>) {
         }
     }
 
-    val blur = rememberUpdatedState(if (page == Page.Home) backdrop?.blurred else null)
+    val moviePage = page == Page.Home || page == Page.Details
+    val blur = rememberUpdatedState(if (moviePage) backdrop?.blurred else null)
 
     CompositionLocalProvider(
         LocalMotion provides MotionPrefs(reduce),
@@ -111,24 +197,47 @@ fun LauncherRoot(repo: AppRepository, resumed: State<Boolean>) {
                 .fillMaxSize()
                 .onPreviewKeyEvent { e ->
                     val ne = e.nativeKeyEvent
-                    if (ne.keyCode in ARROWS) holding.value = ne.action == KeyEvent.ACTION_DOWN && ne.repeatCount > 0
+                    if (ne.keyCode in ARROWS) {
+                        holding.value = ne.action == KeyEvent.ACTION_DOWN && ne.repeatCount > 0
+                        userMoved.value = true
+                    }
                     false
                 },
         ) {
-            BackgroundLayer(showMovie = page == Page.Home, backdrop = backdrop, homeProgress = { progress })
+            BackgroundLayer(
+                showMovie = moviePage,
+                backdrop = backdrop,
+                homeProgress = { if (page == Page.Details) 1f else progress },
+            )
             when (page) {
                 Page.Home -> HomeScreen(
+                    picks = picks,
+                    trending = trending,
                     apps = apps,
                     inputs = inputs.orEmpty(),
                     inputsLoaded = inputs != null,
+                    region = catalog.region,
                     progress = { progress },
                     pending = pending,
+                    openedKey = openedKey,
+                    userMoved = { userMoved.value },
                     onPendingDone = { pending = null },
                     onLowerFocused = { homeLower = it },
+                    onOpen = ::open,
                 )
+                Page.Search -> SearchScreen(
+                    state = search,
+                    repo = catalog,
+                    focusKeys = focusSearchKeys,
+                    returnKey = openedKey,
+                    onFocusDone = { focusSearchKeys = false },
+                    onOpen = ::open,
+                )
+                Page.Details -> details?.let { DetailsScreen(it, catalog.region, catalog, onBack = ::closeDetails) }
                 Page.Apps -> AppsScreen(apps)
                 Page.Settings -> SettingsScreen(
                     solidPanels = solid,
+                    hasKeys = catalog.hasKeys,
                     onSolidPanels = {
                         solid = it
                         prefs.edit().putBoolean(KEY_SOLID, it).apply()
@@ -146,18 +255,18 @@ fun LauncherRoot(repo: AppRepository, resumed: State<Boolean>) {
                     when (item) {
                         NavItem.Home -> goHome(HomeTarget.Hero)
                         NavItem.Inputs -> goHome(HomeTarget.Inputs)
-                        else -> page = item.page
+                        else -> {
+                            details = null
+                            page = item.page
+                        }
                     }
                 },
-                modifier = Modifier.align(Alignment.CenterStart).padding(start = 24.dp),
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = Tokens.RailStart),
             )
-            ClockPill(Modifier.align(Alignment.TopEnd).padding(top = 30.dp, end = 48.dp))
+            ClockPill(Modifier.align(Alignment.TopEnd).padding(top = Tokens.ContentTop, end = Tokens.ContentEnd))
         }
     }
 }
-
-/** False while another app is in front, so timers stop waking the TV. */
-val LocalResumed = compositionLocalOf<State<Boolean>> { mutableStateOf(true) }
 
 private const val KEY_SOLID = "solid_panels"
 

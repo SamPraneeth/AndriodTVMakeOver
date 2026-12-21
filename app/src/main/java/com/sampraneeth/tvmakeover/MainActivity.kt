@@ -8,17 +8,27 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import com.sampraneeth.tvmakeover.data.AppRepository
+import com.sampraneeth.tvmakeover.data.CatalogRepository
 import com.sampraneeth.tvmakeover.ui.LauncherRoot
 
 /**
- * The launcher's only screen. It runs beside Google's home screen for now:
- * it is not registered as a home app, so Google TV stays the home screen.
+ * The launcher's only screen. It can be the TV's home app (HOME category); the
+ * owner chooses that from the Mac. Until then it runs beside Google TV's home.
  */
 class MainActivity : ComponentActivity() {
+    private companion object {
+        const val FRESH_AFTER_MS = 20L * 60 * 1000
+    }
+
     private val repo by lazy { AppRepository.get(this) }
+    private val catalog by lazy { CatalogRepository.get(this) }
     private val resumed = mutableStateOf(false)
+    private val freshStart = mutableIntStateOf(0)
+    private val homePressed = mutableIntStateOf(0)
+    private var stoppedAt = 0L
 
     private val packageChanges = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -30,7 +40,25 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         repo.ensureLoaded()
         registerPackageChanges()
-        setContent { LauncherRoot(repo, resumed) }
+        setContent { LauncherRoot(repo, catalog, resumed, freshStart.intValue, homePressed.intValue) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Back after a while (the TV was switched off, or a long film): new picks and background.
+        if (stoppedAt != 0L && System.currentTimeMillis() - stoppedAt > FRESH_AFTER_MS) freshStart.intValue++
+        stoppedAt = 0L
+    }
+
+    override fun onStop() {
+        stoppedAt = System.currentTimeMillis()
+        super.onStop()
+    }
+
+    /** Home pressed while the launcher is already open: back to the top of Home. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) homePressed.intValue++
     }
 
     override fun onResume() {

@@ -23,6 +23,7 @@ import com.sampraneeth.tvmakeover.core.Page
 
 enum class NavItem(val glyph: Glyph, val page: Page) {
     Home(Glyph.Home, Page.Home),
+    Search(Glyph.Search, Page.Search),
     Inputs(Glyph.Inputs, Page.Home),
     Apps(Glyph.Apps, Page.Apps),
     Settings(Glyph.Settings, Page.Settings),
@@ -43,7 +44,7 @@ fun Sidebar(current: NavItem, onSelect: (NavItem) -> Unit, modifier: Modifier = 
             .focusGroup()
             .glass(26.dp)
             .padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         NavItem.entries.forEachIndexed { i, item ->
             val selected = item == current

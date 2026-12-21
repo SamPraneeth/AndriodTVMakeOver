@@ -10,12 +10,12 @@ import android.widget.Toast
 /** Opening other apps, TV inputs and Android settings. Nothing here changes a setting. */
 object SystemActions {
     /** App-launch helper kept from the first build: TV entry first, then the phone entry. */
-    fun launchApp(context: Context, packageName: String): Boolean {
+    fun launchApp(context: Context, packageName: String, quiet: Boolean = false): Boolean {
         val pm = context.packageManager
         val intent = runCatching {
             pm.getLeanbackLaunchIntentForPackage(packageName) ?: pm.getLaunchIntentForPackage(packageName)
         }.getOrNull()
-        return start(context, intent)
+        return start(context, intent, quiet)
     }
 
     fun switchInput(context: Context, inputId: String): Boolean =

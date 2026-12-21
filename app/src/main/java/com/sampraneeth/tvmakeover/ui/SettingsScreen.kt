@@ -16,7 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,23 +50,23 @@ import com.sampraneeth.tvmakeover.system.SystemActions
 import kotlinx.coroutines.delay
 
 @Composable
-fun SettingsScreen(solidPanels: Boolean, onSolidPanels: (Boolean) -> Unit, onInputs: () -> Unit) {
+fun SettingsScreen(solidPanels: Boolean, hasKeys: Boolean, onSolidPanels: (Boolean) -> Unit, onInputs: () -> Unit) {
     val context = LocalContext.current
     Row(
-        Modifier.fillMaxSize().padding(start = 104.dp, end = 48.dp, top = 30.dp, bottom = 28.dp),
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        Modifier.fillMaxSize().padding(start = Tokens.ContentStart, end = Tokens.ContentEnd, top = Tokens.ContentTop, bottom = Tokens.ContentBottom),
+        horizontalArrangement = Arrangement.spacedBy(Tokens.TileGap),
     ) {
-        Column(Modifier.width(400.dp).fillMaxHeight()) {
+        Column(Modifier.weight(1f).fillMaxHeight()) {
             PageTitle("Settings", "Smooth, light and easy to undo.")
             Gap(16.dp)
             SectionTitle("Android settings")
             Gap(10.dp)
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Tokens.TileGap)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.TileGap)) {
                     Shortcut(Glyph.Picture, "Picture", Modifier.weight(1f)) { SystemActions.openPicture(context) }
                     Shortcut(Glyph.Sound, "Sound", Modifier.weight(1f)) { SystemActions.openSound(context) }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.TileGap)) {
                     Shortcut(Glyph.Wifi, "Wi-Fi", Modifier.weight(1f)) { SystemActions.openWifi(context) }
                     Shortcut(Glyph.Inputs, "Inputs", Modifier.weight(1f), external = false, onClick = onInputs)
                 }
@@ -86,13 +88,31 @@ fun SettingsScreen(solidPanels: Boolean, onSolidPanels: (Boolean) -> Unit, onInp
                     Toggle(on = !solidPanels)
                 }
             }
+            Gap(12.dp)
+            AboutData(hasKeys)
         }
 
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Scrolls if a TV with large text needs more room, so nothing is cut off at the edge.
+        Column(
+            Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             MemoryCard()
             Note(Glyph.Chip, "We can't add memory. It's fixed, so we make room by turning extras off.", Modifier.fillMaxWidth())
             GoBackCard()
         }
+    }
+}
+
+/** Where the movie data comes from, as TMDB's terms ask, and whether the keys are in. */
+@Composable
+private fun AboutData(hasKeys: Boolean) {
+    val density = LocalDensity.current
+    val screenDp = LocalContext.current.resources.configuration.screenWidthDp
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        T(if (hasKeys) "Movie data: on (TMDB and OMDb keys added)" else "Movie data: sample titles (no TMDB and OMDb keys yet)", 13.sp, weight = FontWeight.SemiBold, maxLines = 2)
+        T("This product uses the TMDB API but is not endorsed or certified by TMDB. Scores from OMDb. Where to watch: JustWatch data, via TMDB.", 12.sp, color = Tokens.TextSecondary, maxLines = 3)
+        T("Screen: $screenDp dp wide, drawn at ${"%.2f".format(density.density)}x to fit.", 12.sp, color = Tokens.TextSecondary)
     }
 }
 
@@ -154,7 +174,7 @@ private fun GoBackCard() {
     val qrScale by animateFloatAsState(if (bigQr) 1.9f else 1f, tween(Tokens.FOCUS_MS, easing = Tokens.Ease), label = "qr")
     Row(
         Modifier.fillMaxWidth().zIndex(1f).glass(22.dp).padding(18.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(Tokens.TileGap),
     ) {
         Icon(Glyph.Back, 17.dp, Modifier.padding(top = 2.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -174,7 +194,7 @@ private fun GoBackCard() {
                 .graphicsLayer {
                     scaleX = qrScale
                     scaleY = qrScale
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)
                 }
                 .tvFocus(8.dp, lift = 1f) { bigQr = !bigQr }
                 .clip(RoundedCornerShape(8.dp))

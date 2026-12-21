@@ -1,8 +1,19 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// The owner's own free TMDB and OMDb keys. They live in local.properties, which
+// git ignores, and never in the repo. Without them the app shows sample titles.
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+fun secret(name: String, env: String): String =
+    (localProps.getProperty(name) ?: System.getenv(env) ?: "").trim().replace("\"", "")
 
 android {
     namespace = "com.sampraneeth.tvmakeover"
@@ -12,8 +23,10 @@ android {
         applicationId = "com.sampraneeth.tvmakeover"
         minSdk = 28
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.3.0"
+        versionCode = 2
+        versionName = "0.4.0"
+        buildConfigField("String", "TMDB_API_KEY", "\"${secret("tmdb.apiKey", "TMDB_API_KEY")}\"")
+        buildConfigField("String", "OMDB_API_KEY", "\"${secret("omdb.apiKey", "OMDB_API_KEY")}\"")
     }
 
     buildTypes {
@@ -37,6 +50,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     lint {
         // This app is installed over adb, not through Google Play, so Play's
@@ -54,4 +68,6 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
 
     testImplementation("junit:junit:4.13.2")
+    // The real org.json for unit tests (Android's copy only works on a device).
+    testImplementation("org.json:json:20240303")
 }

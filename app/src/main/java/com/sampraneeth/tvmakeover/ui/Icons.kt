@@ -19,7 +19,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Simple line icons drawn in code, so the app ships no icon font or third-party art. */
-enum class Glyph { Home, Inputs, Apps, Settings, Picture, Sound, Wifi, LinkOut, ChevronDown, Back, Chip, Lock, Check, Circle, ChevronRight }
+enum class Glyph { Home, Search, Inputs, Apps, Settings, Picture, Sound, Wifi, LinkOut, ChevronDown, Back, Chip, Lock, Check, Circle, ChevronRight }
 
 @Composable
 fun Icon(glyph: Glyph, size: Dp, modifier: Modifier = Modifier, color: Color = Tokens.Text) {
@@ -50,6 +50,10 @@ fun DrawScope.drawGlyph(g: Glyph, c: Color) {
             line(c, st, 0.14f, 0.5f, 0.5f, 0.17f, 0.86f, 0.5f)
             line(c, st, 0.25f, 0.42f, 0.25f, 0.85f, 0.75f, 0.85f, 0.75f, 0.42f)
             line(c, st, 0.43f, 0.85f, 0.43f, 0.63f, 0.57f, 0.63f, 0.57f, 0.85f)
+        }
+        Glyph.Search -> {
+            drawCircle(c, s * 0.27f, pt(0.44f, 0.44f), style = st)
+            line(c, st, 0.64f, 0.64f, 0.86f, 0.86f)
         }
         Glyph.Inputs -> {
             box(c, st, 0.14f, 0.4f, 0.86f, 0.86f)

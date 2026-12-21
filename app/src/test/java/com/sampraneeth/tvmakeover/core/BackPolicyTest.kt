@@ -8,6 +8,12 @@ class BackPolicyTest {
     fun backOnAnotherPageGoesHome() {
         assertEquals(BackAction.GoHome, BackPolicy.onBack(Page.Apps, homeScrolled = false))
         assertEquals(BackAction.GoHome, BackPolicy.onBack(Page.Settings, homeScrolled = true))
+        assertEquals(BackAction.GoHome, BackPolicy.onBack(Page.Search, homeScrolled = false))
+    }
+
+    @Test
+    fun backOnDetailsReturnsToWhereItCameFrom() {
+        assertEquals(BackAction.CloseDetails, BackPolicy.onBack(Page.Details, homeScrolled = false))
     }
 
     @Test

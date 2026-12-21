@@ -2,6 +2,7 @@ package com.sampraneeth.tvmakeover.ui
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 /**
  * Glass design tokens. The design is drawn at 1920x1080 px; the TV lays out
@@ -24,6 +25,17 @@ object Tokens {
     val Tomato = Color(0xFFFF7B6B)
     val Meta = Color(0xFF6CCB5F)
     val Dark = Color(0xFF0E1322)
+
+    // Safe margins: everything stays inside the picture on TVs that crop the edges
+    // (overscan). About 5% each side, plus room for the side rail.
+    val RailStart = 48.dp
+    val ContentStart = 124.dp
+    val ContentEnd = 56.dp
+    val ContentTop = 32.dp
+    val ContentBottom = 32.dp
+
+    /** Space between focusable tiles: the lift and ring reach about 8 dp, so 16 dp keeps a clear gap. */
+    val TileGap = 18.dp
 
     val Ease = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
     const val FOCUS_MS = 220

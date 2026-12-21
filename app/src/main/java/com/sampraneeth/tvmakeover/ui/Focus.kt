@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.sampraneeth.tvmakeover.core.FocusLift
 
 /** True when the TV's "remove animations" setting is on: focus then shows the ring only. */
 data class MotionPrefs(val reduce: Boolean)
@@ -46,14 +47,17 @@ const val LIFT_CARD = 1.06f
 const val LIFT_ROW = 1.02f
 
 /**
- * One focus look for everything: lift (scale), a ring of a dark gap then a cyan
- * ring with a soft glow, and a light pass that sweeps across once.
- * The dark gap keeps the ring visible on white buttons too. This modifier makes
- * the element focusable and clickable (OK / centre on the remote).
+ * One focus look for everything: a small lift, a thin crisp ring (a dark gap,
+ * then a 2 dp cyan line) and a light pass that sweeps across once. No glow.
+ * The lift is a few dp at most, so a focused tile never grows into its
+ * neighbours: with the ring it reaches about 8 dp outside the tile, and tiles
+ * sit at least 16 dp apart. This modifier makes the element focusable and
+ * clickable (OK / centre on the remote).
  */
 fun Modifier.tvFocus(
     corner: Dp,
     lift: Float = LIFT_CARD,
+    grow: Dp = if (lift <= LIFT_ROW) 2.dp else 4.dp,
     focusRequester: FocusRequester? = null,
     properties: (FocusProperties.() -> Unit)? = null,
     onFocus: (Boolean) -> Unit = {},
@@ -62,12 +66,12 @@ fun Modifier.tvFocus(
     var focused by remember { mutableStateOf(false) }
     val reduce = LocalMotion.current.reduce
     val holding by LocalHoldingArrow.current
-    val scale = remember { Animatable(1f) }
+    val raised = remember { Animatable(0f) }
     val sweep = remember { Animatable(HIDDEN) }
 
     LaunchedEffect(focused) {
-        val target = if (focused && !reduce) lift else 1f
-        if (reduce || holding) scale.snapTo(target) else scale.animateTo(target, tween(Tokens.FOCUS_MS, easing = Tokens.Ease))
+        val target = if (focused && !reduce) 1f else 0f
+        if (reduce || holding) raised.snapTo(target) else raised.animateTo(target, tween(Tokens.FOCUS_MS, easing = Tokens.Ease))
     }
     LaunchedEffect(focused) {
         if (focused && !reduce && !holding) {
@@ -79,8 +83,10 @@ fun Modifier.tvFocus(
 
     this
         .graphicsLayer {
-            scaleX = scale.value
-            scaleY = scale.value
+            val full = FocusLift.scale(size.width, grow.toPx(), lift)
+            val sc = 1f + (full - 1f) * raised.value
+            scaleX = sc
+            scaleY = sc
         }
         .drawWithContent {
             drawContent()
@@ -103,7 +109,6 @@ fun Modifier.tvFocus(
             if (focused) {
                 val gap = 2.dp.toPx()
                 val ring = 2.dp.toPx()
-                val glow = 6.dp.toPx()
                 fun outline(inset: Float, stroke: Float, color: Color) = drawRoundRect(
                     color = color,
                     topLeft = Offset(-inset, -inset),
@@ -111,7 +116,6 @@ fun Modifier.tvFocus(
                     cornerRadius = CornerRadius(r + inset),
                     style = Stroke(stroke),
                 )
-                outline(gap + ring + glow / 2, glow, Tokens.Ring.copy(alpha = 0.16f))
                 outline(gap / 2, gap, Tokens.RingGap)
                 outline(gap + ring / 2, ring, Tokens.Ring)
             }

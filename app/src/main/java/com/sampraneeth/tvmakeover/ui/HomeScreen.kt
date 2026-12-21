@@ -1,9 +1,12 @@
 package com.sampraneeth.tvmakeover.ui
 
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,10 +15,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -24,24 +24,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusProperties
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sampraneeth.tvmakeover.core.Greeting
 import com.sampraneeth.tvmakeover.core.Place
+import com.sampraneeth.tvmakeover.core.Providers
 import com.sampraneeth.tvmakeover.core.Ratings
+import com.sampraneeth.tvmakeover.core.Title
+import com.sampraneeth.tvmakeover.data.HomePicks
 import com.sampraneeth.tvmakeover.data.LauncherApp
-import com.sampraneeth.tvmakeover.data.SampleMovies
+import com.sampraneeth.tvmakeover.data.Source
 import com.sampraneeth.tvmakeover.data.TvInputItem
 import com.sampraneeth.tvmakeover.system.SystemActions
 import java.util.Calendar
 import kotlin.math.roundToInt
 
 /** Where focus should land next on Home. */
-enum class HomeTarget { Hero, FirstPoster, Apps, Inputs }
+enum class HomeTarget { Hero, FirstPoster, Apps, Inputs, Opened }
 
 /**
  * Home is two stops: the top (Tonight's pick and one row) and one press down
@@ -49,40 +54,56 @@ enum class HomeTarget { Hero, FirstPoster, Apps, Inputs }
  */
 @Composable
 fun HomeScreen(
+    picks: HomePicks?,
+    trending: List<Title>,
     apps: List<LauncherApp>,
     inputs: List<TvInputItem>,
     inputsLoaded: Boolean,
+    region: String,
     progress: () -> Float,
     pending: HomeTarget?,
+    /** The title whose Details just closed, so focus goes back to its card. */
+    openedKey: String?,
+    /** True once the remote was used since [pending] was set; then focus isn't moved. */
+    userMoved: () -> Boolean,
     onPendingDone: () -> Unit,
     onLowerFocused: (Boolean) -> Unit,
+    onOpen: (Title) -> Unit,
 ) {
     val context = LocalContext.current
     val hero = remember { FocusRequester() }
-    val firstPoster = remember { FocusRequester() }
     val firstApp = remember { FocusRequester() }
     val firstInput = remember { FocusRequester() }
-    val firstTrending = remember { FocusRequester() }
 
-    val picks = remember { SampleMovies.forYou.filter { Ratings.qualifies(it.scores.imdb, it.votes) }.sortedByDescending { it.scores.imdb } }
-    val trending = SampleMovies.trending
+    val tonight = picks?.tonight
+    val row = picks?.row.orEmpty()
+    val posterFocus = remember(row) { row.associate { it.key to FocusRequester() } }
+    val trendingFocus = remember(trending) { trending.associate { it.key to FocusRequester() } }
+    val spare = remember { FocusRequester() } // only used while a row is empty, and never focused then
+    val firstPoster = row.firstOrNull()?.let { posterFocus.getValue(it.key) } ?: spare
+    val firstTrending = trending.firstOrNull()?.let { trendingFocus.getValue(it.key) } ?: spare
 
     // Focus links only ever point at something on screen: a link to an empty
     // row would crash on the remote press, so it falls back to normal movement.
-    val upToPoster: FocusProperties.() -> Unit = { up = if (picks.isNotEmpty()) firstPoster else FocusRequester.Default }
-    val downToLower: FocusProperties.() -> Unit = { down = lowerEntryOf(apps, inputs, trending.isNotEmpty(), firstApp, firstInput, firstTrending) }
-
     val lowerEntry = lowerEntryOf(apps, inputs, trending.isNotEmpty(), firstApp, firstInput, firstTrending)
+    val upToPoster: FocusProperties.() -> Unit = { up = if (row.isNotEmpty()) firstPoster else FocusRequester.Default }
+    val downToLower: FocusProperties.() -> Unit = { down = lowerEntry }
 
-    LaunchedEffect(pending, apps.isNotEmpty(), inputsLoaded) {
+    LaunchedEffect(pending, apps.isNotEmpty(), inputsLoaded, tonight?.key) {
         val target = pending ?: return@LaunchedEffect
-        // Wait for inputs before falling back to another row.
         if (target == HomeTarget.Inputs && !inputsLoaded) return@LaunchedEffect
+        if (target == HomeTarget.Hero && tonight == null) return@LaunchedEffect
+        if (userMoved()) {
+            // The remote was already used while titles loaded: leave focus where it is.
+            onPendingDone()
+            return@LaunchedEffect
+        }
         val requester = when (target) {
             HomeTarget.Hero -> hero
-            HomeTarget.FirstPoster -> if (picks.isNotEmpty()) firstPoster else hero
+            HomeTarget.FirstPoster -> if (row.isNotEmpty()) firstPoster else hero
             HomeTarget.Apps -> lowerEntry
             HomeTarget.Inputs -> if (inputs.isNotEmpty()) firstInput else lowerEntry
+            HomeTarget.Opened -> openedKey?.let { posterFocus[it] ?: trendingFocus[it] } ?: hero
         }
         // requestFocus can quietly do nothing before the first layout, so try for a few frames.
         repeat(FOCUS_TRIES) {
@@ -100,46 +121,57 @@ fun HomeScreen(
                 .fillMaxSize()
                 .offset { IntOffset(0, (-progress() * screen).roundToInt()) }
                 .onFocusChanged { if (it.hasFocus) onLowerFocused(false) }
-                .padding(start = 104.dp, end = 48.dp, top = 30.dp, bottom = 30.dp),
+                .padding(start = Tokens.ContentStart, end = Tokens.ContentEnd, top = Tokens.ContentTop, bottom = Tokens.ContentBottom),
         ) {
-            val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
+            val hour = remember(tonight?.key) { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
             T(Greeting.forHour(hour), 22.sp, weight = FontWeight.Bold)
-            Gap(36.dp)
-            val pick = SampleMovies.tonightsPick
-            T("Tonight's pick, top-rated", 14.sp, color = Tokens.TextSecondary)
-            T(pick.title, 46.sp, weight = FontWeight.ExtraBold)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
-                T(pick.year.toString(), 15.sp, color = Tokens.TextSecondary)
-                T(pick.genre, 15.sp, color = Tokens.TextSecondary)
-                T(pick.runtime, 15.sp, color = Tokens.TextSecondary)
-            }
-            Gap(10.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Ratings.badges(pick.scores, Place.Hero).forEach { RatingBadge(it) }
-            }
-            Gap(14.dp)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                T("Watch on", 15.sp, color = Tokens.TextSecondary)
-                SampleMovies.tonightsOffers.forEachIndexed { i, offer ->
-                    ServiceChip(offer.service, offer.label, focusRequester = if (i == 0) hero else null) {
-                        SystemActions.launchApp(context, offer.service.packageName)
-                    }
+            Gap(22.dp)
+            if (tonight == null) {
+                T("Finding tonight's pick", 15.sp, color = Tokens.TextSecondary)
+            } else {
+                T(if (picks.source == Source.Real) "Tonight's pick, top-rated" else "Tonight's pick (sample)", 14.sp, color = Tokens.TextSecondary)
+                T(tonight.name, 42.sp, weight = FontWeight.ExtraBold, modifier = Modifier.fillMaxWidth(0.75f))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 2.dp)) {
+                    metaLine(tonight).forEach { T(it, 15.sp, color = Tokens.TextSecondary) }
                 }
+                Gap(10.dp)
+                val scores = tonight.scores
+                if (scores != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Ratings.badges(scores, Place.Hero).forEach { RatingBadge(it) }
+                    }
+                    Gap(12.dp)
+                }
+                val offers = (tonight.offers[region] ?: tonight.offers["US"]).orEmpty().take(2)
+                // The row is a focus group, so focusing it lands on its first button
+                // whatever buttons this title has.
+                Row(
+                    Modifier.focusRequester(hero).focusGroup(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    if (offers.isNotEmpty()) T("Watch on", 15.sp, color = Tokens.TextSecondary)
+                    offers.forEach { offer ->
+                        WatchChip(offer) { openOffer(context, offer.providerId, offer.providerName) }
+                    }
+                    PillButton("Details", null) { onOpen(tonight) }
+                }
+                Gap(8.dp)
+                WhereToWatchLine(tonight)
             }
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                SectionTitle("Drama and sci-fi for you", "Genres you chose, sorted by IMDb rating", Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    SectionTitle("Picks for you", "New each time the TV starts. IMDb 7.5+, top rated first")
+                    sourceNote(picks?.source)?.let { T(it, 12.sp, color = Tokens.Amber, maxLines = 1) }
+                }
                 PillButton("Your apps, inputs and Trending", Glyph.ChevronDown, properties = downToLower) {
                     runCatching { lowerEntry.requestFocus() }
                 }
             }
             ScrollRow(spacing = 22.dp, vertical = 16.dp) {
-                picks.forEachIndexed { i, movie ->
-                    PosterCard(
-                        movie,
-                        focusRequester = if (i == 0) firstPoster else null,
-                        properties = downToLower,
-                    ) { SystemActions.launchApp(context, movie.service.packageName) }
+                row.forEach { t ->
+                    PosterCard(t, region, focusRequester = posterFocus[t.key], properties = downToLower) { onOpen(t) }
                 }
             }
         }
@@ -150,21 +182,21 @@ fun HomeScreen(
                 .fillMaxSize()
                 .offset { IntOffset(0, ((1f - progress()) * screen).roundToInt()) }
                 .onFocusChanged { if (it.hasFocus) onLowerFocused(true) }
-                .padding(start = 104.dp, end = 48.dp, top = 30.dp),
+                .padding(start = Tokens.ContentStart, end = Tokens.ContentEnd, top = Tokens.ContentTop, bottom = Tokens.ContentBottom),
         ) {
             PageTitle("Home", "Your apps, inputs and what's trending")
-            Gap(16.dp)
+            Gap(14.dp)
             SectionTitle("Your apps")
             if (apps.isEmpty()) {
                 Gap(8.dp)
                 T("Loading your apps", 14.sp, color = Tokens.TextSecondary)
                 Gap(8.dp)
             } else {
-                ScrollRow(spacing = 14.dp, vertical = 14.dp) {
+                ScrollRow(spacing = Tokens.TileGap, vertical = 14.dp) {
                     apps.take(HOME_APPS).forEachIndexed { i, app ->
                         AppTile(
                             app,
-                            Modifier.size(118.dp, 74.dp),
+                            Modifier.size(116.dp, 72.dp),
                             focusRequester = if (i == 0) firstApp else null,
                             properties = upToPoster,
                         ) { SystemActions.launchApp(context, app.entry.packageName) }
@@ -174,61 +206,57 @@ fun HomeScreen(
             SectionTitle("Inputs")
             if (inputs.isEmpty()) {
                 Gap(8.dp)
-                T("This TV didn't list any inputs to the launcher.", 14.sp, color = Tokens.TextSecondary)
+                T(if (inputsLoaded) "This TV didn't list any inputs to the launcher." else "Loading inputs", 14.sp, color = Tokens.TextSecondary)
                 Gap(8.dp)
             } else {
-                ScrollRow(spacing = 14.dp, vertical = 14.dp) {
+                ScrollRow(spacing = Tokens.TileGap, vertical = 14.dp) {
                     inputs.forEachIndexed { i, input ->
                         InputTile(
                             input,
-                            Modifier.width(190.dp),
+                            Modifier.width(186.dp),
                             focusRequester = if (i == 0) firstInput else null,
                             properties = if (apps.isEmpty()) upToPoster else null,
                         ) { SystemActions.switchInput(context, input.id) }
                     }
                 }
             }
-            SectionTitle("Trending on IMDb", "Same for everyone, not personal")
+            SectionTitle("Trending this week", "From TMDB. Same for everyone, not personal")
             Row(
                 Modifier.fillMaxWidth().padding(top = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(Tokens.TileGap),
             ) {
-                trending.forEachIndexed { i, movie ->
+                trending.forEach { t ->
                     TrendingCard(
-                        movie,
+                        t,
                         Modifier.weight(1f),
-                        focusRequester = if (i == 0) firstTrending else null,
+                        focusRequester = trendingFocus[t.key],
                         properties = if (apps.isEmpty() && inputs.isEmpty()) upToPoster else null,
-                    ) { SystemActions.launchApp(context, movie.service.packageName) }
+                    ) { onOpen(t) }
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
 
-private const val HOME_APPS = 12
-
-/**
- * A short row that keeps every item composed (unlike a lazy row), so focus links
- * like "down goes to the first app" always point at something that exists.
- * The padding leaves room for the focus lift and ring.
- */
-@Composable
-private fun ScrollRow(spacing: Dp, vertical: Dp, content: @Composable RowScope.() -> Unit) {
-    Row(
-        Modifier
-            .offset(x = (-EDGE).dp)
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = EDGE.dp, vertical = vertical),
-        horizontalArrangement = Arrangement.spacedBy(spacing),
-        content = content,
-    )
+private fun sourceNote(source: Source?): String? = when (source) {
+    Source.NoKeys -> "Sample titles. Add your free TMDB and OMDb keys to see real ones."
+    Source.Offline -> "Couldn't reach TMDB just now, so these are samples."
+    else -> null
 }
 
+/** Opens the service's app when it's on the TV; says so when it isn't. */
+fun openOffer(context: android.content.Context, providerId: Int, providerName: String) {
+    val pkg = Providers.forId(providerId)?.packageName
+    if (pkg == null || !SystemActions.launchApp(context, pkg, quiet = true)) {
+        android.widget.Toast.makeText(context, "$providerName isn't installed on this TV", android.widget.Toast.LENGTH_SHORT).show()
+    }
+}
+
+private const val HOME_APPS = 12
 private const val FOCUS_TRIES = 3
 
-/** Room for the focus lift, ring and glow inside rows that clip. */
+/** Room for the focus lift and ring inside rows that clip. */
 private const val EDGE = 14
 
 private fun lowerEntryOf(
@@ -245,3 +273,19 @@ private fun lowerEntryOf(
     else -> FocusRequester.Default
 }
 
+/**
+ * A short row that keeps every item composed (unlike a lazy row), so focus links
+ * like "down goes to the first app" always point at something that exists.
+ * The padding leaves room for the focus lift and ring.
+ */
+@Composable
+fun ScrollRow(spacing: Dp, vertical: Dp, content: @Composable RowScope.() -> Unit) {
+    Row(
+        Modifier
+            .offset(x = (-EDGE).dp)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = EDGE.dp, vertical = vertical),
+        horizontalArrangement = Arrangement.spacedBy(spacing),
+        content = content,
+    )
+}

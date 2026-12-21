@@ -1,0 +1,41 @@
+package com.sampraneeth.tvmakeover.data
+
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Plain HTTPS GET. Addresses carry the owner's API keys, so they are never
+ * logged or shown. Any failure gives null.
+ */
+object Http {
+    private const val MAX_BYTES = 8 * 1024 * 1024
+
+    fun text(url: String, timeoutMs: Int = 8_000): String? = bytes(url, timeoutMs)?.toString(Charsets.UTF_8)
+
+    fun bytes(url: String, timeoutMs: Int = 8_000): ByteArray? = runCatching {
+        require(url.startsWith("https://"))
+        val c = URL(url).openConnection() as HttpURLConnection
+        // No disconnect(): reading each answer to the end and closing it lets the
+        // connection be reused, which saves a TLS handshake per request.
+        c.connectTimeout = timeoutMs
+        c.readTimeout = timeoutMs
+        c.instanceFollowRedirects = true
+        if (c.responseCode !in 200..299) {
+            runCatching { c.errorStream?.use { it.readBytes() } }
+            return null
+        }
+        run {
+            c.inputStream.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(16 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    if (out.size() > MAX_BYTES) return null
+                }
+                out.toByteArray()
+            }
+        }
+    }.getOrNull()
+}

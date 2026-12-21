@@ -43,16 +43,23 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.ContentScale
 import com.sampraneeth.tvmakeover.core.Badge
+import com.sampraneeth.tvmakeover.core.CatalogUrls
+import com.sampraneeth.tvmakeover.core.Kind
 import com.sampraneeth.tvmakeover.core.Place
+import com.sampraneeth.tvmakeover.core.Providers
 import com.sampraneeth.tvmakeover.core.Ratings
+import com.sampraneeth.tvmakeover.core.Regions
 import com.sampraneeth.tvmakeover.core.Site
+import com.sampraneeth.tvmakeover.core.Title
+import com.sampraneeth.tvmakeover.core.WatchOffer
 import com.sampraneeth.tvmakeover.data.ArtShape
 import com.sampraneeth.tvmakeover.data.LauncherApp
 import com.sampraneeth.tvmakeover.data.PosterArt
-import com.sampraneeth.tvmakeover.data.SampleMovie
-import com.sampraneeth.tvmakeover.data.Service
+import com.sampraneeth.tvmakeover.data.SampleMovies
 import com.sampraneeth.tvmakeover.data.TvInputItem
+import com.sampraneeth.tvmakeover.data.rememberImage
 import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
@@ -143,21 +150,23 @@ fun RatingBadge(badge: Badge) {
     }
 }
 
+/** Our own lettered badge for a streaming service. Not the service's logo. */
 @Composable
-fun ServiceLetter(service: Service, size: Dp = 20.dp) {
+fun ProviderBadge(letter: String, size: Dp = 20.dp) {
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(size / 4)).background(service.chip),
+        Modifier.size(size).clip(RoundedCornerShape(size / 4)).background(Color(0xFFE9ECF5)),
         contentAlignment = Alignment.Center,
-    ) { T(service.letter, (size.value * 0.5f).sp, weight = FontWeight.Bold, color = Tokens.Dark) }
+    ) { T(letter, (size.value * 0.5f).sp, weight = FontWeight.Bold, color = Tokens.Dark) }
 }
 
+/** "N Included", "P Rent": opens the service's app when it's on the TV. */
 @Composable
-fun ServiceChip(
-    service: Service,
-    label: String,
+fun WatchChip(
+    offer: WatchOffer,
     focusRequester: FocusRequester? = null,
     onClick: () -> Unit,
 ) {
+    val app = Providers.app(offer)
     Row(
         Modifier
             .tvFocus(20.dp, focusRequester = focusRequester, onClick = onClick)
@@ -166,10 +175,57 @@ fun ServiceChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        ServiceLetter(service)
-        T(label, 15.sp, weight = FontWeight.SemiBold)
+        ProviderBadge(app.letter)
+        T("${app.name} · ${offer.offer.label}", 14.sp, weight = FontWeight.SemiBold)
     }
 }
+
+/** One short line per country (India, US, UK). Countries with no data are left out. */
+@Composable
+fun WhereToWatchLine(title: Title, modifier: Modifier = Modifier) {
+    val rows = Regions.rows(title.offers)
+    if (rows.isEmpty()) return
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        rows.forEach { r ->
+            val names = r.offers.map { Providers.app(it).name }.distinct()
+            val text = names.take(2).joinToString(", ") + if (names.size > 2) " +${names.size - 2}" else ""
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                T(r.code.replace("GB", "UK"), 12.sp, weight = FontWeight.Bold, color = Tokens.TextSecondary)
+                T(text, 13.sp)
+            }
+        }
+    }
+}
+
+/** Where to watch, by country, for Details and Search. */
+@Composable
+fun WhereToWatchPanel(title: Title, modifier: Modifier = Modifier) {
+    val rows = Regions.rows(title.offers)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        T("Where to watch", 16.sp, weight = FontWeight.Bold)
+        if (rows.isEmpty()) {
+            T("No streaming information for India, the US or the UK yet.", 13.sp, color = Tokens.TextSecondary, maxLines = 2)
+        }
+        rows.forEach { r ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                T(r.name, 13.sp, weight = FontWeight.SemiBold, color = Tokens.TextSecondary, modifier = Modifier.width(96.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    r.offers.take(4).forEach { o ->
+                        val app = Providers.app(o)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            ProviderBadge(app.letter, 16.dp)
+                            T("${app.name} (${o.offer.label.lowercase()})", 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+        T("Where to watch: JustWatch data, via TMDB.", 11.sp, color = Tokens.TextSecondary)
+    }
+}
+
+/** Year, genre, length and whether it's a series. */
+fun metaLine(t: Title): List<String> = listOfNotNull(t.year?.toString(), t.genres.firstOrNull(), t.runtime, if (t.kind == Kind.Series) "Series" else null)
 
 /** A glass pill button, used for "Your apps, inputs and Trending" and similar. */
 @Composable
@@ -178,10 +234,11 @@ fun PillButton(
     glyph: Glyph?,
     modifier: Modifier = Modifier,
     white: Boolean = false,
+    focusRequester: FocusRequester? = null,
     properties: (FocusProperties.() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    val base = modifier.tvFocus(22.dp, properties = properties, onClick = onClick)
+    val base = modifier.tvFocus(22.dp, focusRequester = focusRequester, properties = properties, onClick = onClick)
     val styled = if (white) base.clip(RoundedCornerShape(22.dp)).background(Color.White) else base.glass(22.dp)
     Row(
         styled.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -194,10 +251,11 @@ fun PillButton(
     }
 }
 
-/** A movie poster: IMDb only, with Rotten Tomatoes added while it has focus. */
+/** A poster: IMDb only, with Rotten Tomatoes added while it has focus. */
 @Composable
 fun PosterCard(
-    movie: SampleMovie,
+    title: Title,
+    region: String,
     focusRequester: FocusRequester? = null,
     properties: (FocusProperties.() -> Unit)? = null,
     onClick: () -> Unit,
@@ -210,23 +268,43 @@ fun PosterCard(
                 .tvFocus(10.dp, focusRequester = focusRequester, properties = properties, onFocus = { focused = it }, onClick = onClick)
                 .clip(RoundedCornerShape(10.dp)),
         ) {
-            PosterArtwork(movie.art, Modifier.fillMaxSize())
-            Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { ServiceLetter(movie.service, 18.dp) }
-            val place = if (focused) Place.PosterFocused else Place.Poster
-            Column(Modifier.align(Alignment.BottomStart).padding(5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Ratings.badges(movie.scores, place).forEach { b ->
-                    Row(
-                        Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xB30B1020)).padding(horizontal = 6.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        RatingMark(b.site, b.fraction, 10.dp)
-                        T(b.value, 12.sp, weight = FontWeight.Bold)
+            Poster(title, Modifier.fillMaxSize(), width = 185)
+            val first = (title.offers[region] ?: title.offers["US"]).orEmpty().firstOrNull()
+            if (first != null) Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { ProviderBadge(Providers.app(first).letter, 18.dp) }
+            val scores = title.scores
+            if (scores != null) {
+                val place = if (focused) Place.PosterFocused else Place.Poster
+                Column(Modifier.align(Alignment.BottomStart).padding(5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Ratings.badges(scores, place).forEach { b ->
+                        Row(
+                            Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xB30B1020)).padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            RatingMark(b.site, b.fraction, 10.dp)
+                            T(b.value, 12.sp, weight = FontWeight.Bold)
+                        }
                     }
                 }
             }
         }
-        T(movie.title, 14.sp, weight = FontWeight.SemiBold)
+        T(title.name, 14.sp, weight = FontWeight.SemiBold)
+    }
+}
+
+/** The TMDB poster, or drawn art while it loads or when there's none. */
+@Composable
+fun Poster(title: Title, modifier: Modifier = Modifier, width: Int = 342) {
+    val url = CatalogUrls.image(title.posterPath, width)
+    val image by rememberImage(url)
+    Box(modifier) {
+        val img = image
+        if (img != null) {
+            Image(img, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            PosterArtwork(SampleMovies.art(title), Modifier.fillMaxSize())
+            if (title.id >= 0) T(title.name, 12.sp, weight = FontWeight.Bold, maxLines = 3, modifier = Modifier.padding(8.dp))
+        }
     }
 }
 
@@ -329,27 +407,27 @@ fun InputTile(
 
 @Composable
 fun TrendingCard(
-    movie: SampleMovie,
+    title: Title,
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
     properties: (FocusProperties.() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    val imdb = Ratings.badges(movie.scores, Place.Row).firstOrNull()?.value
+    val imdb = title.scores?.let { Ratings.badges(it, Place.Row).firstOrNull()?.value }
     Row(
         modifier
             .tvFocus(16.dp, lift = LIFT_ROW, focusRequester = focusRequester, properties = properties, onClick = onClick)
             .glass(16.dp)
-            .padding(horizontal = 10.dp, vertical = 9.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.size(32.dp).clip(CircleShape).background(Brush.linearGradient(listOf(movie.art.top, movie.art.bottom))))
+        Poster(title, Modifier.size(28.dp, 42.dp).clip(RoundedCornerShape(5.dp)), width = 92)
         Column(Modifier.weight(1f)) {
-            T(movie.title, 15.sp, weight = FontWeight.Bold)
-            T(if (imdb != null) "${movie.genre}, IMDb $imdb" else movie.genre, 13.sp, color = Tokens.TextSecondary)
+            T(title.name, 15.sp, weight = FontWeight.Bold)
+            val genre = title.genres.firstOrNull() ?: title.kindLabel
+            T(if (imdb != null) "$genre, IMDb $imdb" else genre, 13.sp, color = Tokens.TextSecondary)
         }
-        ServiceLetter(movie.service, 22.dp)
     }
 }
 

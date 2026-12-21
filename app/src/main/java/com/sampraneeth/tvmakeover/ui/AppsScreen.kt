@@ -3,6 +3,7 @@ package com.sampraneeth.tvmakeover.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -53,10 +53,12 @@ fun AppsScreen(apps: List<LauncherApp>) {
     LaunchedEffect(Unit) { extras = withContext(Dispatchers.IO) { repo.load() } }
 
     Row(
-        Modifier.fillMaxSize().padding(start = 104.dp, end = 48.dp, top = 30.dp, bottom = 28.dp),
+        Modifier.fillMaxSize().padding(start = Tokens.ContentStart, end = Tokens.ContentEnd, top = Tokens.ContentTop, bottom = Tokens.ContentBottom),
         horizontalArrangement = Arrangement.spacedBy(22.dp),
     ) {
-        Column(Modifier.width(366.dp).fillMaxHeight()) {
+        BoxWithConstraints(Modifier.weight(0.47f).fillMaxHeight()) {
+        val colWidth = maxWidth
+        Column(Modifier.fillMaxSize()) {
             PageTitle("Apps", "Your apps first. Extras go only with your yes.")
             Gap(14.dp)
             T("Your apps", 15.sp, color = Tokens.TextSecondary)
@@ -65,11 +67,11 @@ fun AppsScreen(apps: List<LauncherApp>) {
                 T("Loading your apps", 14.sp, color = Tokens.TextSecondary)
             }
             LazyVerticalGrid(
-                columns = GridCells.Fixed(4),
+                columns = GridCells.Fixed(3),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f).requiredWidth(366.dp + 28.dp), // centred, so the padding sits outside the column
+                horizontalArrangement = Arrangement.spacedBy(Tokens.TileGap),
+                verticalArrangement = Arrangement.spacedBy(Tokens.TileGap),
+                modifier = Modifier.weight(1f).requiredWidth(colWidth + 28.dp), // centred, so the padding sits outside the column
             ) {
                 items(apps, key = { it.entry.packageName }) { app ->
                     AppTile(app, Modifier.fillMaxWidth().height(74.dp)) {
@@ -79,8 +81,9 @@ fun AppsScreen(apps: List<LauncherApp>) {
             }
             Note(Glyph.LinkOut, "Each app opens in its own design. Only its tile here matches ours.")
         }
+        }
 
-        Column(Modifier.weight(1f).fillMaxHeight().glass(24.dp).padding(20.dp)) {
+        Column(Modifier.weight(0.53f).fillMaxHeight().glass(24.dp).padding(20.dp)) {
             T("Extras on this TV", 19.sp, weight = FontWeight.Bold)
             T("Read from the TV. Turning one off is a step you run from your Mac.", 14.sp, color = Tokens.TextSecondary, maxLines = 2)
             Gap(10.dp)
@@ -91,7 +94,7 @@ fun AppsScreen(apps: List<LauncherApp>) {
                 else -> LazyColumn(
                     Modifier.weight(1f),
                     contentPadding = PaddingValues(vertical = 10.dp, horizontal = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     items(rows, key = { it.extra.packageName }) { row ->
                         ExtraRowView(row) {
