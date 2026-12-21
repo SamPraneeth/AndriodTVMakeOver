@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 320x180 TV banner: a frosted panel and a small lighthouse, drawn for this app. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path android:fillColor="#FF0B1426" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#FF3A3F5C" android:pathData="M0,70h320v40h-320z" />
+    <path android:fillColor="#FFD9906C" android:pathData="M0,100h320v10h-320z" />
+    <path android:fillColor="#FF0A101C" android:pathData="M0,110h320v70h-320z" />
+    <path android:fillColor="#FFF2D2A9" android:pathData="M210,110a18,18 0 1,1 36,0z" />
+    <path android:fillColor="#FF111827" android:pathData="M254,58h8l3,52h-14z" />
+    <path android:fillColor="#FFFFE2A0" android:pathData="M253,50h10v8h-10z" />
+    <path android:fillColor="#AB0B1020" android:strokeColor="#24FFFFFF" android:strokeWidth="1"
+        android:pathData="M24,40h150a14,14 0 0,1 14,14v72a14,14 0 0,1 -14,14h-150a14,14 0 0,1 -14,-14v-72a14,14 0 0,1 14,-14z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M30,64h100v12h-100z" />
+    <path android:fillColor="#B3E3E8F0" android:pathData="M30,86h130v7h-130z" />
+    <path android:fillColor="#B3E3E8F0" android:pathData="M30,100h90v7h-90z" />
+</vector>

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <!-- Android 11+ hides other apps unless the app says what it looks for. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <!-- TV inputs: lets the TV's input services' names (HDMI 1, ...) load. -->
+        <intent>
+            <action android:name="android.media.tv.TvInputService" />
+        </intent>
+        <provider android:authorities="android.media.tv" />
+        <!-- Extras from the phase 1 list: read only, to show whether each is on. -->
+        <package android:name="tv.samba.ssm.ui" />
+        <package android:name="com.tcl.tv.plus" />
+        <package android:name="com.tcl.exhibit" />
+        <package android:name="com.tcl.esticker" />
+        <package android:name="com.tcl.hotelmenu" />
+        <package android:name="com.google.android.play.games" />
+        <package android:name="com.google.android.youtube.tvmusic" />
+        <package android:name="com.tcl.smartalexa" />
+        <package android:name="android.autoinstalls.config.google.gtvpai" />
+        <package android:name="com.android.printspooler" />
+        <package android:name="com.android.wallpaper.livepicker" />
+        <package android:name="com.google.android.apps.tv.dreamx" />
+        <package android:name="com.tcl.gamebar" />
+        <package android:name="com.tcl.channelplus" />
+        <package android:name="com.tcl.guard" />
+        <package android:name="com.tcl.messagebox" />
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:banner="@drawable/banner"
+        android:icon="@drawable/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Launcher">
+
+        <!-- Not a home app yet: no HOME category. It runs beside Google's home screen
+             (build plan, phase 3). Making it the home screen is the owner's own step later. -->
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

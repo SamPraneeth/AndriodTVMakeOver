@@ -1,0 +1,200 @@
+package com.sampraneeth.tvmakeover.ui
+
+import android.app.ActivityManager
+import android.content.Context
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import com.sampraneeth.tvmakeover.core.MacCommands
+import com.sampraneeth.tvmakeover.core.Memory
+import com.sampraneeth.tvmakeover.system.SystemActions
+import kotlinx.coroutines.delay
+
+@Composable
+fun SettingsScreen(solidPanels: Boolean, onSolidPanels: (Boolean) -> Unit, onInputs: () -> Unit) {
+    val context = LocalContext.current
+    Row(
+        Modifier.fillMaxSize().padding(start = 104.dp, end = 48.dp, top = 30.dp, bottom = 28.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        Column(Modifier.width(400.dp).fillMaxHeight()) {
+            PageTitle("Settings", "Smooth, light and easy to undo.")
+            Gap(16.dp)
+            SectionTitle("Android settings")
+            Gap(10.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Shortcut(Glyph.Picture, "Picture", Modifier.weight(1f)) { SystemActions.openPicture(context) }
+                    Shortcut(Glyph.Sound, "Sound", Modifier.weight(1f)) { SystemActions.openSound(context) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Shortcut(Glyph.Wifi, "Wi-Fi", Modifier.weight(1f)) { SystemActions.openWifi(context) }
+                    Shortcut(Glyph.Inputs, "Inputs", Modifier.weight(1f), external = false, onClick = onInputs)
+                }
+            }
+            Gap(16.dp)
+            Column(Modifier.fillMaxWidth().glass(18.dp).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                T("Home screen", 16.sp, weight = FontWeight.Bold)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .tvFocus(12.dp, lift = LIFT_ROW) { onSolidPanels(!solidPanels) }
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        T("Glass panels", 15.sp, weight = FontWeight.SemiBold)
+                        T("Off uses solid panels, if the TV feels slow.", 13.sp, color = Tokens.TextSecondary)
+                    }
+                    Toggle(on = !solidPanels)
+                }
+            }
+        }
+
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            MemoryCard()
+            Note(Glyph.Chip, "We can't add memory. It's fixed, so we make room by turning extras off.", Modifier.fillMaxWidth())
+            GoBackCard()
+        }
+    }
+}
+
+@Composable
+private fun Shortcut(glyph: Glyph, label: String, modifier: Modifier, external: Boolean = true, onClick: () -> Unit) {
+    Row(
+        modifier.height(46.dp).tvFocus(16.dp, onClick = onClick).glass(16.dp).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(glyph, 16.dp)
+        T(label, 16.sp, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        if (external) Icon(Glyph.LinkOut, 11.dp, color = Tokens.TextSecondary)
+    }
+}
+
+@Composable
+private fun MemoryCard() {
+    val context = LocalContext.current
+    var percent by remember { mutableIntStateOf(-1) }
+    val resumed by LocalResumed.current
+    LaunchedEffect(resumed) {
+        if (!resumed) return@LaunchedEffect
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        while (true) {
+            val info = ActivityManager.MemoryInfo()
+            am.getMemoryInfo(info)
+            percent = Memory.percentUsed(info.totalMem, info.availMem)
+            delay(5_000)
+        }
+    }
+    val fraction by animateFloatAsState(if (percent < 0) 0f else percent / 100f, tween(Tokens.FADE_MS, easing = Tokens.Ease), label = "memory")
+    Row(
+        Modifier.fillMaxWidth().glass(22.dp).padding(18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Box(Modifier.size(78.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val w = 8.dp.toPx()
+                val d = size.minDimension - w
+                drawArc(Color.White.copy(alpha = 0.14f), 0f, 360f, false, Offset(w / 2, w / 2), Size(d, d), style = Stroke(w))
+                drawArc(Color.White, -90f, 360f * fraction, false, Offset(w / 2, w / 2), Size(d, d), style = Stroke(w, cap = StrokeCap.Round))
+            }
+            T(if (percent < 0) "..." else "$percent%", 20.sp, weight = FontWeight.Bold)
+        }
+        Column {
+            T("Memory in use", 17.sp, weight = FontWeight.Bold)
+            T("Whole TV, live reading.", 14.sp, color = Tokens.TextSecondary)
+        }
+    }
+}
+
+/** The app can't turn Google's home back on, so it shows the one Mac command and a QR code of it. */
+@Composable
+private fun GoBackCard() {
+    var showStep by remember { mutableStateOf(false) }
+    var bigQr by remember { mutableStateOf(false) }
+    val qrScale by animateFloatAsState(if (bigQr) 1.9f else 1f, tween(Tokens.FOCUS_MS, easing = Tokens.Ease), label = "qr")
+    Row(
+        Modifier.fillMaxWidth().zIndex(1f).glass(22.dp).padding(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(Glyph.Back, 17.dp, Modifier.padding(top = 2.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            T("Go back to Google TV home", 17.sp, weight = FontWeight.Bold)
+            T(
+                "This app can't switch Google's home back on by itself. Run the one Mac command from the project folder, or scan the code.",
+                14.sp, color = Tokens.TextSecondary, maxLines = 4,
+            )
+            if (showStep) CodeBox(MacCommands.goBackToGoogleHome)
+            Gap(2.dp)
+            PillButton(if (showStep) "Hide the Mac step" else "Show the Mac step", null) { showStep = !showStep }
+        }
+        Box(
+            Modifier
+                .size(64.dp)
+                .zIndex(2f)
+                .graphicsLayer {
+                    scaleX = qrScale
+                    scaleY = qrScale
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)
+                }
+                .tvFocus(8.dp, lift = 1f) { bigQr = !bigQr }
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color.White)
+                .padding(4.dp),
+        ) { QrCode(MacCommands.goBackToGoogleHome, Modifier.fillMaxSize()) }
+    }
+}
+
+@Composable
+fun QrCode(text: String, modifier: Modifier = Modifier) {
+    val matrix = remember(text) {
+        runCatching { QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 0)) }.getOrNull()
+    }
+    Canvas(modifier) {
+        val m = matrix ?: return@Canvas
+        val cell = size.minDimension / m.width
+        for (y in 0 until m.height) for (x in 0 until m.width) {
+            if (m.get(x, y)) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
+        }
+    }
+}
+
