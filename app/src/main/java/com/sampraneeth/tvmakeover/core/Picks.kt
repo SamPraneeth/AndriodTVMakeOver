@@ -8,10 +8,20 @@ import kotlin.random.Random
  * then sorted top-rated first. A new seed each start gives new picks.
  */
 object Picks {
-    fun choose(candidates: List<Title>, max: Int, seed: Int): List<Title> {
-        val good = candidates
+    /**
+     * [exclude]: titles on screen now (the Refresh button). They're left out when
+     * the pool has enough others, and only fill in at the end when it doesn't.
+     */
+    fun choose(candidates: List<Title>, max: Int, seed: Int, exclude: Set<String> = emptySet()): List<Title> {
+        val all = candidates
             .filter { Ratings.qualifies(it.scores?.imdb, it.imdbVotes) }
             .distinctBy { it.key }
+        val fresh = pick(all.filter { it.key !in exclude }, max, seed)
+        if (fresh.size >= max || exclude.isEmpty()) return fresh
+        return fresh + pick(all.filter { it.key in exclude }, max - fresh.size, seed)
+    }
+
+    private fun pick(good: List<Title>, max: Int, seed: Int): List<Title> {
         val rnd = Random(seed)
         val byLanguage = good.shuffled(rnd).groupBy { it.language }.values.map { it.toMutableList() }.shuffled(rnd)
         val chosen = ArrayList<Title>()

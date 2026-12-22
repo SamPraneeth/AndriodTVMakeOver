@@ -50,9 +50,11 @@ import com.sampraneeth.tvmakeover.data.CatalogRepository
 @Composable
 fun DetailsScreen(start: Title, region: String, repo: CatalogRepository, onBack: () -> Unit) {
     val context = LocalContext.current
+    var looked by remember(start.key) { mutableStateOf(false) }
     val title by produceState(start, start.key) {
         value = start
         value = repo.enrich(start)
+        looked = true
     }
     val back = remember { FocusRequester() }
     val openOffer = rememberOfferOpener()
@@ -89,11 +91,10 @@ fun DetailsScreen(start: Title, region: String, repo: CatalogRepository, onBack:
                     Gap(10.dp)
                     val scores = title.scores
                     if (scores != null) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Ratings.badges(scores, Place.Hero).forEach { RatingBadge(it) }
-                        }
+                        // Wraps to a second line rather than cutting the last badge.
+                        ScoreBadges(title)
                     } else {
-                        T("Looking up scores", 13.sp, color = Tokens.TextSecondary)
+                        T(if (!looked) "Looking up scores" else repo.scoreNote(title), 13.sp, color = Tokens.TextSecondary)
                     }
                     Gap(10.dp)
                     T(title.overview.ifBlank { "No plot summary yet." }, 15.sp, maxLines = 3)
@@ -108,8 +109,10 @@ fun DetailsScreen(start: Title, region: String, repo: CatalogRepository, onBack:
             }
         }
         // Right side: the IMDb QR code, then where to watch (scrolls if a title is on many services).
+        // The top space is inside the scroll, so scrolled content moves up into it
+        // rather than being cut at a line under the Back button.
         Column(
-            Modifier.width(280.dp).padding(top = 56.dp).verticalScroll(rememberScrollState()),
+            Modifier.width(280.dp).verticalScroll(rememberScrollState()).padding(top = 56.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             val page = CatalogUrls.imdbPage(title.imdbId)

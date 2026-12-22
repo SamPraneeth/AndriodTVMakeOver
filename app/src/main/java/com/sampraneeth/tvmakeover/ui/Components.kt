@@ -6,6 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -53,6 +56,7 @@ import com.sampraneeth.tvmakeover.core.Ratings
 import com.sampraneeth.tvmakeover.core.Regions
 import com.sampraneeth.tvmakeover.core.Site
 import com.sampraneeth.tvmakeover.core.Title
+import com.sampraneeth.tvmakeover.core.TopList
 import com.sampraneeth.tvmakeover.core.WatchOffer
 import com.sampraneeth.tvmakeover.data.ArtShape
 import com.sampraneeth.tvmakeover.data.LauncherApp
@@ -150,6 +154,21 @@ fun RatingBadge(badge: Badge) {
     }
 }
 
+/** IMDb, Rotten Tomatoes and Metacritic badges, then the IMDb vote count. Wraps instead of cutting a badge. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ScoreBadges(title: Title, modifier: Modifier = Modifier) {
+    val scores = title.scores ?: return
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Ratings.badges(scores, Place.Hero).forEach { RatingBadge(it) }
+        if (scores.imdb != null) {
+            TopList.votesText(title.imdbVotes)?.let { v ->
+                Box(Modifier.height(28.dp), contentAlignment = Alignment.CenterStart) { T("$v on IMDb", 13.sp, color = Tokens.TextSecondary) }
+            }
+        }
+    }
+}
+
 /** Year, genre, length and whether it's a series. */
 fun metaLine(t: Title): List<String> = listOfNotNull(t.year?.toString(), t.genres.firstOrNull(), t.runtime, if (t.kind == Kind.Series) "Series" else null)
 
@@ -195,12 +214,27 @@ fun PosterCard(
                 .clip(RoundedCornerShape(10.dp)),
         ) {
             Poster(title, Modifier.fillMaxSize(), width = 185)
-            val first = (title.offers[region] ?: title.offers["US"]).orEmpty().firstOrNull()
-            if (first != null) Box(Modifier.align(Alignment.TopEnd).padding(5.dp)) { ProviderLogo(first, 20.dp) }
-            ScoreChips(title, focused, Modifier.align(Alignment.BottomStart).padding(5.dp))
+            PosterMarks(title, region, focused)
         }
         T(title.name, 14.sp, weight = FontWeight.SemiBold)
     }
+}
+
+/**
+ * What sits on a poster: the release year (top left), the first service's logo
+ * (top right) and IMDb (bottom left, Rotten Tomatoes added on focus). Kept
+ * small and in the corners so the title printed on the poster stays readable.
+ */
+@Composable
+fun BoxScope.PosterMarks(title: Title, region: String, focused: Boolean) {
+    title.year?.let { y ->
+        Box(Modifier.align(Alignment.TopStart).padding(4.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xB30B1020)).padding(horizontal = 4.dp, vertical = 1.dp)) {
+            T(y.toString(), 10.sp, weight = FontWeight.SemiBold)
+        }
+    }
+    val first = (title.offers[region] ?: title.offers["US"]).orEmpty().firstOrNull()
+    if (first != null) Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) { ProviderLogo(first, 16.dp) }
+    ScoreChips(title, focused, Modifier.align(Alignment.BottomStart).padding(4.dp))
 }
 
 /** IMDb on a poster, Rotten Tomatoes added while it has focus. Missing scores show nothing. */
@@ -212,12 +246,12 @@ fun ScoreChips(title: Title, focused: Boolean, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         badges.forEach { b ->
             Row(
-                Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xB30B1020)).padding(horizontal = 6.dp, vertical = 2.dp),
+                Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xB30B1020)).padding(horizontal = 5.dp, vertical = 1.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                RatingMark(b.site, b.fraction, 10.dp)
-                T(b.value, 12.sp, weight = FontWeight.Bold)
+                RatingMark(b.site, b.fraction, 9.dp)
+                T(b.value, 11.sp, weight = FontWeight.Bold)
             }
         }
     }

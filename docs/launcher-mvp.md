@@ -1,8 +1,38 @@
 # Launcher (phase 3, with the movie data from phase 4)
 
-Status: **round 5: opening a title inside its app** (round 3 added the Home button helper for Google TV), not yet built into an APK here or tried on the TV. Round 2 (commit 41e8d6d) was installed by the owner; "set as home" didn't take on Google TV, and the reason and the safe path are below. Nothing in this round has been run on the TV or the Mac.
+Status: **round 8: fixes from the owner's TV test** (top 50 by IMDb per genre, movies and series apart, year filter, five countries, Refresh on Home), not yet built into an APK here or tried on the TV. "Set as home" doesn't take on Google TV; the Home button helper and the safe path are below.
+
+## What changed in round 8: fixes from the TV test
+
+**Genre search**
+- **Movies / Series:** two separate lists, each its own top 50. It opens on Movies and keeps your choice when you change genre or year.
+- **Year:** the pill beside Movies / Series opens a year list in place of the genres: **All time** (the default), **Last 12 months**, then each year back to 1950, newest first. Back closes it.
+- **All time:** the top 50 by real IMDb score (from OMDb), each with at least **10,000 IMDb votes**. IMDb's own Top 250 uses 25,000; 10,000 keeps strong Telugu, Tamil, Malayalam, Kannada and Hindi titles in. Ties go to the title with more votes.
+- **Single years:** at least **1,000 IMDb votes**, or **250** for this year and last year (newer titles have fewer votes). Last 12 months keeps the old rule: every title, best score first, titles with no score at the end.
+- **Only real scores:** All time and single years show only titles with an IMDb score. If fewer than 50 pass, the line above the grid says so ("Only 34 ... with 10,000+ IMDb votes").
+- **How the list is built:** TMDB can't sort by IMDb score, so the launcher takes TMDB's best-rated titles in the genre (with a TMDB vote minimum), adds the best in each of your 7 languages, looks each one up on OMDb and sorts by IMDb score. It is close to IMDb's own ranking for well-known titles, but a title TMDB rates low and IMDb rates high can be missed. An exact copy of IMDb's ranking would need IMDb's own data files, which this launcher doesn't download.
+- **Genres TMDB lacks for series** (Thriller, Horror, History, Music, Romance): candidates come from nearby TMDB series genres and only series IMDb lists under that genre are kept (IMDb's genre comes from OMDb). Kids and Reality have no movie list; the screen says so. TMDB's shared series genres (Action & Adventure, Sci-Fi & Fantasy, War & Politics) are split the same way.
+- **Cost:** a list's first open looks up about 80 to 150 titles on OMDb. Scores for titles two or more years old are kept 30 days (3 days for newer ones) and shared by every list, so later lists cost much less. The 900-a-day limit allows several new lists a day; when it runs out the line says "More tomorrow".
+- **Missing IMDb scores (the "first 15 only" bug):** the launcher now remembers why a title has no score and says it in the strip: not enough votes on IMDb yet, not found on IMDb, didn't load (tried again after 15 minutes), or the day's lookups are used up. When TMDB has no IMDb id, it asks OMDb by name and year and uses the answer only if both match. Failed lookups were kept for 12 hours with no retry before; now there's one quiet retry and another try after 15 minutes. At most 2 OMDb calls run at once. The IMDb score only ever comes from OMDb's IMDb rating, never from Rotten Tomatoes or Metacritic. `adb logcat -s TVMakeover` shows, for each list, how many titles were scored and why the rest weren't.
+- **Strip under the grid:** IMDb, Rotten Tomatoes and Metacritic, then the IMDb vote count ("12,345 votes"); with no score, the reason instead of an empty line.
+- **Grid:** scrolls by whole rows, so two full rows always show.
+
+**Everywhere**
+- **Release year** in the top-left corner of every poster tile (genre grid and Home picks). The year, logo and score chips are smaller and stay in the corners so the title printed on the poster stays readable.
+- **Countries:** Australia and New Zealand join India, the US and the UK, with their flags. A hyphen follows each flag. Titles saved earlier fetch where-to-watch again once (TMDB only, no OMDb lookups).
+- **Side bar:** the focused icon shows its name (Home, Search, Inputs, Apps, Settings) beside the rail, without moving the page.
+
+**Home**
+- **Refresh** (next to "Your apps, inputs and Trending"): a new Tonight's pick, a new row and a new background, from the saved pool, leaving out what was showing. A press makes no OMDb lookups.
+- **Where to watch** moves to Home's right side: one line per country, flag, hyphen, logos. Five fit. Watch on stays under the pick (two services, so it fits beside the countries).
+
+**Details**
+- Score badges wrap instead of cutting Metacritic to "M...", and the IMDb vote count follows them.
+- Where to watch no longer cuts off at a line under the Back button when it scrolls.
 
 ## What changed in round 6: browse by genre
+
+(Round 8 above changed the default to All time and split movies and series; "Last 12 months" below is now one choice in the year list.)
 
 Search now has two modes at the top: **By name** (the keyboard, as before) and **By genre**.
 

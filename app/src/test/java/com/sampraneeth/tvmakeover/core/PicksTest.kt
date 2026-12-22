@@ -37,4 +37,23 @@ class PicksTest {
         val pool = (1L..30L).map { t(it, listOf("en", "te", "hi").random(kotlin.random.Random(it)), 8.0 + it / 100.0, 900) }
         assertEquals(Picks.choose(pool, 8, seed = 42).map { it.id }, Picks.choose(pool, 8, seed = 42).map { it.id })
     }
+
+    @Test
+    fun refreshLeavesOutWhatIsShowingWhenThePoolHasEnough() {
+        val pool = (1L..30L).map { t(it, "en", 8.0 + it / 100.0, 900) }
+        val showing = Picks.choose(pool, 13, seed = 1).map { it.key }.toSet()
+        val next = Picks.choose(pool, 13, seed = 2, exclude = showing)
+        assertEquals(13, next.size)
+        assertTrue(next.none { it.key in showing })
+    }
+
+    @Test
+    fun refreshFillsFromWhatIsShowingOnlyWhenThePoolIsSmall() {
+        val pool = (1L..15L).map { t(it, "en", 8.0 + it / 100.0, 900) }
+        val showing = Picks.choose(pool, 13, seed = 1).map { it.key }.toSet()
+        val next = Picks.choose(pool, 13, seed = 2, exclude = showing)
+        assertEquals(13, next.size)
+        assertTrue("new titles come first", next.first().key !in showing)
+        assertEquals(2, next.count { it.key !in showing })
+    }
 }

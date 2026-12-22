@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -18,7 +21,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.sampraneeth.tvmakeover.core.Page
 
 enum class NavItem(val glyph: Glyph, val page: Page) {
@@ -38,23 +47,27 @@ enum class NavItem(val glyph: Glyph, val page: Page) {
 @Composable
 fun Sidebar(current: NavItem, onSelect: (NavItem) -> Unit, modifier: Modifier = Modifier) {
     val requesters = remember { NavItem.entries.associateWith { FocusRequester() } }
+    var focusedIndex by remember { mutableStateOf(-1) }
+    // The rail's glass clips its children, so the name is drawn outside it.
+    Box(modifier) {
     Column(
-        modifier
+        Modifier
             .focusProperties { enter = { requesters.getValue(current) } }
             .focusGroup()
             .glass(26.dp)
-            .padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(RAIL_PAD),
+        verticalArrangement = Arrangement.spacedBy(ITEM_GAP),
     ) {
         NavItem.entries.forEachIndexed { i, item ->
             val selected = item == current
             Box(contentAlignment = Alignment.CenterStart) {
                 Box(
                     Modifier
-                        .size(36.dp)
+                        .size(ITEM_SIZE)
                         .tvFocus(
                             12.dp,
                             focusRequester = requesters.getValue(item),
+                            onFocus = { f -> if (f) focusedIndex = i else if (focusedIndex == i) focusedIndex = -1 },
                             properties = {
                                 if (i == 0) up = FocusRequester.Cancel
                                 if (i == NavItem.entries.lastIndex) down = FocusRequester.Cancel
@@ -72,4 +85,31 @@ fun Sidebar(current: NavItem, onSelect: (NavItem) -> Unit, modifier: Modifier = 
             }
         }
     }
+    if (focusedIndex >= 0) NavLabel(NavItem.entries[focusedIndex].name, RAIL_PAD + ITEM * focusedIndex + ITEM_SIZE / 2)
+    }
+}
+
+private val RAIL_PAD = 8.dp
+private val ITEM_SIZE = 36.dp
+private val ITEM_GAP = 12.dp
+private val ITEM = ITEM_SIZE + ITEM_GAP
+
+/**
+ * The item's name beside the rail while it has focus. It takes no space in the
+ * layout (drawn over the page), so nothing on the page moves.
+ */
+@Composable
+private fun NavLabel(name: String, centerY: Dp) {
+    Box(
+        Modifier
+            .zIndex(10f)
+            .layout { measurable, _ ->
+                val p = measurable.measure(Constraints())
+                // Zero size: to the right of the rail, centred on the item.
+                layout(0, 0) { p.place((ITEM_SIZE + RAIL_PAD * 2 + 10.dp).roundToPx(), centerY.roundToPx() - p.height / 2) }
+            }
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xF00B1020))
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+    ) { T(name, 14.sp, weight = FontWeight.SemiBold) }
 }

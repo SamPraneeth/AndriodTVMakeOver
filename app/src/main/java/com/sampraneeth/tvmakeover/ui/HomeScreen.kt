@@ -71,6 +71,8 @@ fun HomeScreen(
     onPendingDone: () -> Unit,
     onLowerFocused: (Boolean) -> Unit,
     onOpen: (Title) -> Unit,
+    /** New Tonight's pick, row and background from the saved pool. */
+    onRefresh: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val openOffer = rememberOfferOpener()
@@ -138,7 +140,7 @@ fun HomeScreen(
                     // The pick's own poster, beside its title.
                     Poster(tonight, Modifier.size(96.dp, 144.dp).clip(RoundedCornerShape(10.dp)))
                     Column(Modifier.weight(1f)) {
-                        T(tonight.name, 36.sp, weight = FontWeight.ExtraBold, modifier = Modifier.fillMaxWidth(0.85f))
+                        T(tonight.name, 34.sp, weight = FontWeight.ExtraBold, modifier = Modifier.fillMaxWidth())
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             metaLine(tonight).forEach { T(it, 15.sp, color = Tokens.TextSecondary) }
                         }
@@ -151,7 +153,7 @@ fun HomeScreen(
                             }
                             Gap(10.dp)
                         }
-                        val offers = (tonight.offers[region] ?: tonight.offers["US"]).orEmpty().take(3)
+                        val offers = (tonight.offers[region] ?: tonight.offers["US"]).orEmpty().take(2) // two fit beside the countries
                         // The row is a focus group, so focusing it lands on its first button
                         // whatever buttons this title has.
                         Row(
@@ -165,17 +167,19 @@ fun HomeScreen(
                             }
                             PillButton("Details", null) { onOpen(tonight) }
                         }
-                        Gap(8.dp)
-                        WhereToWatchLine(tonight, perCountry = 3)
                     }
+                    // Home's right side: one line per country (flag, hyphen, logos).
+                    WhereToWatchList(tonight, Modifier.width(232.dp).padding(top = 4.dp))
                 }
             }
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    SectionTitle("Picks for you", "New each time the TV starts. IMDb 7.5+, top rated first")
+                    SectionTitle("Picks for you", "New each start or Refresh. IMDb 7.5+, top rated first")
                     sourceNote(picks?.source)?.let { T(it, 12.sp, color = Tokens.Amber, maxLines = 1) }
                 }
+                PillButton("Refresh", null, properties = downToLower, onClick = onRefresh)
+                Spacer(Modifier.width(12.dp))
                 PillButton("Your apps, inputs and Trending", Glyph.ChevronDown, properties = downToLower) {
                     runCatching { lowerEntry.requestFocus() }
                 }

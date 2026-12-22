@@ -29,6 +29,8 @@ data class Title(
     val offers: Map<String, List<WatchOffer>> = emptyMap(),
     /** Languages spoken in it, in English (from TMDB). Not a list of dubs or subtitles. */
     val spokenLanguages: List<String> = emptyList(),
+    /** IMDb's genres for it, from OMDb (for example "Crime, Drama, Thriller"). Empty until looked up. */
+    val imdbGenres: List<String> = emptyList(),
 ) {
     val key: String get() = "${kind.name}:$id"
     val kindLabel: String get() = if (kind == Kind.Movie) "Movie" else "Series"
@@ -135,9 +137,56 @@ object TmdbJson {
     private fun JSONArray?.ints(): List<Int> = if (this == null) emptyList() else (0 until length()).map { optInt(it) }
 }
 
-data class OmdbResult(val scores: Scores, val imdbVotes: Int)
+data class OmdbResult(val scores: Scores, val imdbVotes: Int, val genres: List<String> = emptyList())
+
+/** Why a title has, or hasn't, an IMDb score. */
+enum class ScoreOutcome {
+    Scored,
+    /** OMDb knows the title but IMDb has no rating for it yet (too few votes, or too new). */
+    NotRatedYet,
+    /** TMDB has no IMDb id for it and OMDb found no exact match by name and year. */
+    NotOnImdb,
+    /** The lookup failed (network, timeout, OMDb busy). Tried again soon. */
+    LookupFailed,
+    /** OMDb's daily limit (or the launcher's own 900) was reached. */
+    DailyLimit,
+}
+
+/** OMDb's answer, with the reason when there's no score. */
+data class OmdbReply(val outcome: ScoreOutcome, val result: OmdbResult?, val imdbId: String? = null, val title: String? = null, val year: String? = null)
 
 object OmdbJson {
+    /** The IMDb rating only ever comes from OMDb's imdbRating field, never from another site's score. */
+    fun reply(json: String?): OmdbReply {
+        if (json == null) return OmdbReply(ScoreOutcome.LookupFailed, null)
+        val o = runCatching { JSONObject(json) }.getOrNull() ?: return OmdbReply(ScoreOutcome.LookupFailed, null)
+        if (!o.optString("Response").equals("True", ignoreCase = true)) {
+            val err = o.optString("Error").lowercase()
+            val outcome = when {
+                "limit" in err -> ScoreOutcome.DailyLimit
+                "not found" in err || "incorrect imdb id" in err -> ScoreOutcome.NotOnImdb
+                else -> ScoreOutcome.LookupFailed
+            }
+            return OmdbReply(outcome, null)
+        }
+        val r = parse(json)
+        val outcome = if (r?.scores?.imdb != null) ScoreOutcome.Scored else ScoreOutcome.NotRatedYet
+        return OmdbReply(outcome, r, o.optString("imdbID").takeIf { it.isNotEmpty() }, o.optString("Title"), o.optString("Year"))
+    }
+
+    /**
+     * True when an OMDb title search found the same title: same name (ignoring
+     * case, punctuation and a leading "The") and the same first year.
+     */
+    fun sameTitle(reply: OmdbReply, name: String, year: Int?): Boolean {
+        fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().removePrefix("the ").trim()
+        val t = reply.title ?: return false
+        if (norm(t) != norm(name)) return false
+        if (year == null) return false
+        val first = reply.year?.take(4)?.toIntOrNull() ?: return false
+        return first == year
+    }
+
     fun parse(json: String): OmdbResult? = runCatching {
         val o = JSONObject(json)
         if (!o.optString("Response").equals("True", ignoreCase = true)) return null
@@ -150,7 +199,8 @@ object OmdbJson {
             val r = ratings.optJSONObject(i) ?: continue
             if (r.optString("Source") == "Rotten Tomatoes") rt = r.optString("Value").removeSuffix("%").toIntOrNull()
         }
-        OmdbResult(Scores(imdb, rt, meta), votes)
+        val genres = o.optString("Genre").split(',').map { it.trim() }.filter { it.isNotEmpty() && it != "N/A" }
+        OmdbResult(Scores(imdb, rt, meta), votes, genres)
     }.getOrNull()
 }
 
@@ -174,10 +224,13 @@ object Languages {
 
 data class RegionRow(val code: String, val name: String, val offers: List<WatchOffer>)
 
-/** Where to watch is shown for India, the US and the UK. A country with no data is left out. */
+/** Where to watch is shown for India, the US, the UK, Australia and New Zealand. A country with no data is left out. */
 object Regions {
-    val shown = listOf("IN", "US", "GB")
-    private val names = mapOf("IN" to "India", "US" to "United States", "GB" to "United Kingdom")
+    val shown = listOf("IN", "US", "GB", "AU", "NZ")
+    private val names = mapOf("IN" to "India", "US" to "United States", "GB" to "United Kingdom", "AU" to "Australia", "NZ" to "New Zealand")
+
+    /** Bumped when [shown] changes, so saved titles fetch where-to-watch again once. */
+    const val VERSION = 2
 
     fun rows(offers: Map<String, List<WatchOffer>>): List<RegionRow> =
         shown.mapNotNull { code -> offers[code]?.takeIf { it.isNotEmpty() }?.let { RegionRow(code, names.getValue(code), it) } }
