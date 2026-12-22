@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,6 +73,7 @@ fun DetailsScreen(start: Title, region: String, repo: CatalogRepository, onBack:
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 2.dp)) {
                         metaLine(title).forEach { T(it, 15.sp, color = Tokens.TextSecondary) }
                     }
+                    LanguageLines(title)
                     Gap(10.dp)
                     val scores = title.scores
                     if (scores != null) {
@@ -82,6 +85,7 @@ fun DetailsScreen(start: Title, region: String, repo: CatalogRepository, onBack:
                     }
                     Gap(10.dp)
                     T(title.overview.ifBlank { "No plot summary yet." }, 15.sp, maxLines = 3)
+                    T("Dubbed or subtitled versions depend on each service; TMDB doesn't list them.", 11.sp, color = Tokens.TextSecondary)
                 }
             }
             Gap(16.dp)
@@ -90,12 +94,15 @@ fun DetailsScreen(start: Title, region: String, repo: CatalogRepository, onBack:
                 PillButton("Open in ${Providers.app(offer).name}", null, white = true) { openOffer(context, offer.providerId, offer.providerName) }
                 Gap(16.dp)
             }
-            Spacer(Modifier.weight(1f))
-            WhereToWatchPanel(title, Modifier.fillMaxWidth().glass(20.dp).padding(16.dp))
         }
-        Column(Modifier.width(210.dp).padding(top = 56.dp)) {
+        // Right side: the IMDb QR code, then where to watch (scrolls if a title is on many services).
+        Column(
+            Modifier.width(280.dp).padding(top = 56.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
             val page = CatalogUrls.imdbPage(title.imdbId)
             if (page != null) ImdbQrCard(page)
+            WhereToWatchPanel(title, Modifier.fillMaxWidth().glass(20.dp).padding(14.dp))
         }
     }
 }

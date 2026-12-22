@@ -22,9 +22,10 @@ object TitleCodec {
         }
         put("offers", JSONObject().apply {
             t.offers.forEach { (code, list) ->
-                put(code, JSONArray().apply { list.forEach { o -> put(JSONObject().put("id", o.providerId).put("name", o.providerName).put("offer", o.offer.name)) } })
+                put(code, JSONArray().apply { list.forEach { o -> put(JSONObject().put("id", o.providerId).put("name", o.providerName).put("offer", o.offer.name).put("logo", o.logoPath ?: JSONObject.NULL)) } })
             }
         })
+        put("spoken", JSONArray(t.spokenLanguages))
     }
 
     private fun fromJson(o: JSONObject?): Title? = runCatching {
@@ -38,7 +39,7 @@ object TitleCodec {
                 put(code, (0 until arr.length()).mapNotNull { i ->
                     val x = arr.optJSONObject(i) ?: return@mapNotNull null
                     val offer = runCatching { Offer.valueOf(x.optString("offer")) }.getOrNull() ?: return@mapNotNull null
-                    WatchOffer(x.optInt("id"), x.optString("name"), offer)
+                    WatchOffer(x.optInt("id"), x.optString("name"), offer, if (x.isNull("logo")) null else x.optString("logo").takeIf { it.isNotEmpty() })
                 })
             }
         }
@@ -61,6 +62,7 @@ object TitleCodec {
             imdbVotes = o.optInt("votes"),
             runtime = s("runtime"),
             offers = offers,
+            spokenLanguages = o.optJSONArray("spoken")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty(),
         )
     }.getOrNull()
 }

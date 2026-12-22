@@ -150,80 +150,6 @@ fun RatingBadge(badge: Badge) {
     }
 }
 
-/** Our own lettered badge for a streaming service. Not the service's logo. */
-@Composable
-fun ProviderBadge(letter: String, size: Dp = 20.dp) {
-    Box(
-        Modifier.size(size).clip(RoundedCornerShape(size / 4)).background(Color(0xFFE9ECF5)),
-        contentAlignment = Alignment.Center,
-    ) { T(letter, (size.value * 0.5f).sp, weight = FontWeight.Bold, color = Tokens.Dark) }
-}
-
-/** "N Included", "P Rent": opens the service's app when it's on the TV. */
-@Composable
-fun WatchChip(
-    offer: WatchOffer,
-    focusRequester: FocusRequester? = null,
-    onClick: () -> Unit,
-) {
-    val app = Providers.app(offer)
-    Row(
-        Modifier
-            .tvFocus(20.dp, focusRequester = focusRequester, onClick = onClick)
-            .glass(20.dp, light = true)
-            .padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        ProviderBadge(app.letter)
-        T("${app.name} · ${offer.offer.label}", 14.sp, weight = FontWeight.SemiBold)
-    }
-}
-
-/** One short line per country (India, US, UK). Countries with no data are left out. */
-@Composable
-fun WhereToWatchLine(title: Title, modifier: Modifier = Modifier) {
-    val rows = Regions.rows(title.offers)
-    if (rows.isEmpty()) return
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        rows.forEach { r ->
-            val names = r.offers.map { Providers.app(it).name }.distinct()
-            val text = names.take(2).joinToString(", ") + if (names.size > 2) " +${names.size - 2}" else ""
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                T(r.code.replace("GB", "UK"), 12.sp, weight = FontWeight.Bold, color = Tokens.TextSecondary)
-                T(text, 13.sp)
-            }
-        }
-    }
-}
-
-/** Where to watch, by country, for Details and Search. */
-@Composable
-fun WhereToWatchPanel(title: Title, modifier: Modifier = Modifier) {
-    val rows = Regions.rows(title.offers)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        T("Where to watch", 16.sp, weight = FontWeight.Bold)
-        if (rows.isEmpty()) {
-            T("No streaming information for India, the US or the UK yet.", 13.sp, color = Tokens.TextSecondary, maxLines = 2)
-        }
-        rows.forEach { r ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                T(r.name, 13.sp, weight = FontWeight.SemiBold, color = Tokens.TextSecondary, modifier = Modifier.width(96.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    r.offers.take(4).forEach { o ->
-                        val app = Providers.app(o)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            ProviderBadge(app.letter, 16.dp)
-                            T("${app.name} (${o.offer.label.lowercase()})", 12.sp)
-                        }
-                    }
-                }
-            }
-        }
-        T("Where to watch: JustWatch data, via TMDB.", 11.sp, color = Tokens.TextSecondary)
-    }
-}
-
 /** Year, genre, length and whether it's a series. */
 fun metaLine(t: Title): List<String> = listOfNotNull(t.year?.toString(), t.genres.firstOrNull(), t.runtime, if (t.kind == Kind.Series) "Series" else null)
 
@@ -270,7 +196,7 @@ fun PosterCard(
         ) {
             Poster(title, Modifier.fillMaxSize(), width = 185)
             val first = (title.offers[region] ?: title.offers["US"]).orEmpty().firstOrNull()
-            if (first != null) Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { ProviderBadge(Providers.app(first).letter, 18.dp) }
+            if (first != null) Box(Modifier.align(Alignment.TopEnd).padding(5.dp)) { ProviderLogo(first, 20.dp) }
             val scores = title.scores
             if (scores != null) {
                 val place = if (focused) Place.PosterFocused else Place.Poster

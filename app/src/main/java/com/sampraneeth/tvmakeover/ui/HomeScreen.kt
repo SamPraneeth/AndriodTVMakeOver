@@ -22,6 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusProperties
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -125,39 +127,47 @@ fun HomeScreen(
         ) {
             val hour = remember(tonight?.key) { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
             T(Greeting.forHour(hour), 22.sp, weight = FontWeight.Bold)
-            Gap(22.dp)
+            Gap(14.dp)
             if (tonight == null) {
                 T("Finding tonight's pick", 15.sp, color = Tokens.TextSecondary)
             } else {
                 T(if (picks.source == Source.Real) "Tonight's pick, top-rated" else "Tonight's pick (sample)", 14.sp, color = Tokens.TextSecondary)
-                T(tonight.name, 42.sp, weight = FontWeight.ExtraBold, modifier = Modifier.fillMaxWidth(0.75f))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 2.dp)) {
-                    metaLine(tonight).forEach { T(it, 15.sp, color = Tokens.TextSecondary) }
-                }
-                Gap(10.dp)
-                val scores = tonight.scores
-                if (scores != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Ratings.badges(scores, Place.Hero).forEach { RatingBadge(it) }
+                Gap(6.dp)
+                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    // The pick's own poster, beside its title.
+                    Poster(tonight, Modifier.size(96.dp, 144.dp).clip(RoundedCornerShape(10.dp)))
+                    Column(Modifier.weight(1f)) {
+                        T(tonight.name, 36.sp, weight = FontWeight.ExtraBold, modifier = Modifier.fillMaxWidth(0.85f))
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            metaLine(tonight).forEach { T(it, 15.sp, color = Tokens.TextSecondary) }
+                        }
+                        LanguageLines(tonight)
+                        Gap(8.dp)
+                        val scores = tonight.scores
+                        if (scores != null) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Ratings.badges(scores, Place.Hero).forEach { RatingBadge(it) }
+                            }
+                            Gap(10.dp)
+                        }
+                        val offers = (tonight.offers[region] ?: tonight.offers["US"]).orEmpty().take(3)
+                        // The row is a focus group, so focusing it lands on its first button
+                        // whatever buttons this title has.
+                        Row(
+                            Modifier.focusRequester(hero).focusGroup(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            if (offers.isNotEmpty()) T("Watch on", 15.sp, color = Tokens.TextSecondary)
+                            offers.forEach { offer ->
+                                WatchChip(offer) { openOffer(context, offer.providerId, offer.providerName) }
+                            }
+                            PillButton("Details", null) { onOpen(tonight) }
+                        }
+                        Gap(8.dp)
+                        WhereToWatchLine(tonight, perCountry = 3)
                     }
-                    Gap(12.dp)
                 }
-                val offers = (tonight.offers[region] ?: tonight.offers["US"]).orEmpty().take(2)
-                // The row is a focus group, so focusing it lands on its first button
-                // whatever buttons this title has.
-                Row(
-                    Modifier.focusRequester(hero).focusGroup(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    if (offers.isNotEmpty()) T("Watch on", 15.sp, color = Tokens.TextSecondary)
-                    offers.forEach { offer ->
-                        WatchChip(offer) { openOffer(context, offer.providerId, offer.providerName) }
-                    }
-                    PillButton("Details", null) { onOpen(tonight) }
-                }
-                Gap(8.dp)
-                WhereToWatchLine(tonight)
             }
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

@@ -49,7 +49,8 @@ class CatalogRepository private constructor(private val context: Context) {
     private val omdbKey = BuildConfig.OMDB_API_KEY
     val hasKeys = CatalogUrls.hasKeys(tmdbKey, omdbKey)
     private val urls = CatalogUrls(tmdbKey, omdbKey)
-    private val dir = File(context.cacheDir, "catalog").apply { mkdirs() }
+    // "catalog2": titles saved before logos and languages were added are fetched again.
+    private val dir = File(context.cacheDir, "catalog2").apply { mkdirs() }
     private val prefs = context.getSharedPreferences("catalog", Context.MODE_PRIVATE)
     private val lookups = Semaphore(4)
     private val detailsLock = Mutex()
@@ -115,6 +116,7 @@ class CatalogRepository private constructor(private val context: Context) {
                 runtime = d.runtime,
                 imdbId = imdbId,
                 offers = d.offers,
+                spokenLanguages = d.spokenLanguages,
                 scores = omdb?.scores ?: title.scores,
                 imdbVotes = omdb?.imdbVotes ?: title.imdbVotes,
             )

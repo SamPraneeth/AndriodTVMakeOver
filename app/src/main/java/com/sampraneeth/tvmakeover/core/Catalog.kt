@@ -7,7 +7,8 @@ enum class Kind { Movie, Series }
 
 enum class Offer(val label: String) { Included("Included"), Free("Free"), Rent("Rent"), Buy("Buy") }
 
-data class WatchOffer(val providerId: Int, val providerName: String, val offer: Offer)
+/** A service that has the title. [logoPath] is TMDB's official logo for it (a TMDB image path). */
+data class WatchOffer(val providerId: Int, val providerName: String, val offer: Offer, val logoPath: String? = null)
 
 /** A real movie or series, from TMDB, with scores from OMDb once looked up. */
 data class Title(
@@ -26,12 +27,19 @@ data class Title(
     val runtime: String? = null,
     /** Where to watch, by country code (TMDB uses GB for the UK). */
     val offers: Map<String, List<WatchOffer>> = emptyMap(),
+    /** Languages spoken in it, in English (from TMDB). Not a list of dubs or subtitles. */
+    val spokenLanguages: List<String> = emptyList(),
 ) {
     val key: String get() = "${kind.name}:$id"
     val kindLabel: String get() = if (kind == Kind.Movie) "Movie" else "Series"
 }
 
-data class TitleDetails(val runtime: String?, val imdbId: String?, val offers: Map<String, List<WatchOffer>>)
+data class TitleDetails(
+    val runtime: String?,
+    val imdbId: String?,
+    val offers: Map<String, List<WatchOffer>>,
+    val spokenLanguages: List<String> = emptyList(),
+)
 
 object Genres {
     private val names = mapOf(
@@ -105,14 +113,20 @@ object TmdbJson {
                             val p = arr.optJSONObject(i) ?: continue
                             val pid = p.optInt("provider_id", -1)
                             val pname = p.str("provider_name") ?: continue
-                            if (pid >= 0 && seen.add(pid)) add(WatchOffer(pid, pname, offer))
+                            if (pid >= 0 && seen.add(pid)) add(WatchOffer(pid, pname, offer, p.str("logo_path")))
                         }
                     }
                 }
                 put(code, list)
             }
         }
-        TitleDetails(runtime, imdb?.takeIf { CatalogUrls.isImdbId(it) }, offers)
+        val spoken = o.optJSONArray("spoken_languages")?.let { arr ->
+            (0 until arr.length()).mapNotNull { i ->
+                val l = arr.optJSONObject(i) ?: return@mapNotNull null
+                l.str("english_name") ?: Languages.name(l.optString("iso_639_1"))
+            }
+        }.orEmpty().distinct()
+        TitleDetails(runtime, imdb?.takeIf { CatalogUrls.isImdbId(it) }, offers, spoken)
     }.getOrDefault(TitleDetails(null, null, emptyMap()))
 
     private fun JSONObject.str(name: String): String? =
@@ -138,6 +152,24 @@ object OmdbJson {
         }
         OmdbResult(Scores(imdb, rt, meta), votes)
     }.getOrNull()
+}
+
+object Languages {
+    /** English name for an ISO 639-1 code, or null when unknown. */
+    fun name(code: String?): String? {
+        val c = code?.trim()?.lowercase().orEmpty()
+        if (c.length !in 2..3) return null
+        val n = java.util.Locale.forLanguageTag(c).getDisplayLanguage(java.util.Locale.ENGLISH)
+        return n.takeIf { it.isNotBlank() && !it.equals(c, ignoreCase = true) }
+    }
+
+    fun originalLine(t: Title): String? = name(t.language)?.let { "Original language: $it" }
+
+    /**
+     * TMDB lists the languages spoken in a title, not which dubs or subtitles a
+     * service offers, so the line says exactly that.
+     */
+    fun spokenLine(t: Title): String? = t.spokenLanguages.takeIf { it.isNotEmpty() }?.let { "Spoken in it: " + it.take(5).joinToString(", ") }
 }
 
 data class RegionRow(val code: String, val name: String, val offers: List<WatchOffer>)

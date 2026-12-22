@@ -2,6 +2,16 @@
 
 Status: **round 3: the Home button helper for Google TV**, not yet built into an APK here or tried on the TV. Round 2 (commit 41e8d6d) was installed by the owner; "set as home" didn't take on Google TV, and the reason and the safe path are below. Nothing in this round has been run on the TV or the Mac.
 
+## What changed in round 4
+
+From the owner's test of round 2 on the TV (real data works):
+
+- **Real service logos:** Watch on and Where to watch now show each service's official logo, from TMDB's watch provider data (JustWatch). The letter badges (N, P, A, F) are gone. A logo that hasn't loaded yet shows the service's name. The JustWatch/TMDB credit stays.
+- **Poster for Tonight's pick:** Home's pick had no poster slot at all (the design used the background instead), so a title like The Godfather showed none. The poster now sits beside the title.
+- **Flags for India, the US and the UK** in place of IN/US/UK, with each service as its own chip (logo and Included/Rent/Buy) under its flag. The lines wrap onto the next line instead of running off the right edge; on Details, Where to watch moved to the right-hand column and scrolls if needed.
+- **Languages under the title:** the original language and the languages spoken in it, from TMDB. TMDB doesn't list which dubs or subtitles a service has, so the screen says so rather than guessing.
+- Saved titles from before this round are fetched again once, so the logos and languages appear.
+
 ## What changed in round 2
 
 From the owner's feedback on the TV:

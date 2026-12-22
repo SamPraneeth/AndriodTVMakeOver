@@ -212,6 +212,7 @@ private fun Preview(start: Title, repo: CatalogRepository, onOpen: (Title) -> Un
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 T(t.name, 22.sp, weight = FontWeight.Bold, maxLines = 2)
                 T(metaLine(t).joinToString("   "), 14.sp, color = Tokens.TextSecondary)
+                LanguageLines(t, size = 12)
                 val scores = t.scores
                 if (scores != null) {
                     val badges = Ratings.badges(scores, Place.Hero)
