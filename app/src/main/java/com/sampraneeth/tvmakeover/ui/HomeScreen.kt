@@ -73,6 +73,7 @@ fun HomeScreen(
     onOpen: (Title) -> Unit,
 ) {
     val context = LocalContext.current
+    val openOffer = rememberOfferOpener()
     val hero = remember { FocusRequester() }
     val firstApp = remember { FocusRequester() }
     val firstInput = remember { FocusRequester() }
@@ -160,7 +161,7 @@ fun HomeScreen(
                         ) {
                             if (offers.isNotEmpty()) T("Watch on", 15.sp, color = Tokens.TextSecondary)
                             offers.forEach { offer ->
-                                WatchChip(offer) { openOffer(context, offer.providerId, offer.providerName) }
+                                WatchChip(offer) { openOffer(tonight, offer, region) }
                             }
                             PillButton("Details", null) { onOpen(tonight) }
                         }
@@ -253,14 +254,6 @@ private fun sourceNote(source: Source?): String? = when (source) {
     Source.NoKeys -> "Sample titles. Add your free TMDB and OMDb keys to see real ones."
     Source.Offline -> "Couldn't reach TMDB just now, so these are samples."
     else -> null
-}
-
-/** Opens the service's app when it's on the TV; says so when it isn't. */
-fun openOffer(context: android.content.Context, providerId: Int, providerName: String) {
-    val pkg = Providers.forId(providerId)?.packageName
-    if (pkg == null || !SystemActions.launchApp(context, pkg, quiet = true)) {
-        android.widget.Toast.makeText(context, "$providerName isn't installed on this TV", android.widget.Toast.LENGTH_SHORT).show()
-    }
 }
 
 private const val HOME_APPS = 12

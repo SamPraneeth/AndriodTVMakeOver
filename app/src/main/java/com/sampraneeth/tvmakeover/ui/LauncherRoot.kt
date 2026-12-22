@@ -191,6 +191,7 @@ private fun Launcher(repo: AppRepository, catalog: CatalogRepository, resumed: S
         LocalSolidPanels provides solid,
         LocalBackdropBlur provides blur,
         LocalResumed provides resumed,
+        LocalCatalog provides catalog,
     ) {
         Box(
             Modifier
@@ -238,6 +239,7 @@ private fun Launcher(repo: AppRepository, catalog: CatalogRepository, resumed: S
                 Page.Settings -> SettingsScreen(
                     solidPanels = solid,
                     hasKeys = catalog.hasKeys,
+                    hasStreamingKey = catalog.hasStreamingKey,
                     onSolidPanels = {
                         solid = it
                         prefs.edit().putBoolean(KEY_SOLID, it).apply()

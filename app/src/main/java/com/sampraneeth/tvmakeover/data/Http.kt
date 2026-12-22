@@ -10,9 +10,10 @@ import java.net.URL
 object Http {
     private const val MAX_BYTES = 8 * 1024 * 1024
 
-    fun text(url: String, timeoutMs: Int = 8_000): String? = bytes(url, timeoutMs)?.toString(Charsets.UTF_8)
+    fun text(url: String, timeoutMs: Int = 8_000, headers: Map<String, String> = emptyMap()): String? =
+        bytes(url, timeoutMs, headers)?.toString(Charsets.UTF_8)
 
-    fun bytes(url: String, timeoutMs: Int = 8_000): ByteArray? = runCatching {
+    fun bytes(url: String, timeoutMs: Int = 8_000, headers: Map<String, String> = emptyMap()): ByteArray? = runCatching {
         require(url.startsWith("https://"))
         val c = URL(url).openConnection() as HttpURLConnection
         // No disconnect(): reading each answer to the end and closing it lets the
@@ -20,6 +21,7 @@ object Http {
         c.connectTimeout = timeoutMs
         c.readTimeout = timeoutMs
         c.instanceFollowRedirects = true
+        headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
         if (c.responseCode !in 200..299) {
             runCatching { c.errorStream?.use { it.readBytes() } }
             return null

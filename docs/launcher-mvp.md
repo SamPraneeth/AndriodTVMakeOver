@@ -1,6 +1,57 @@
 # Launcher (phase 3, with the movie data from phase 4)
 
-Status: **round 3: the Home button helper for Google TV**, not yet built into an APK here or tried on the TV. Round 2 (commit 41e8d6d) was installed by the owner; "set as home" didn't take on Google TV, and the reason and the safe path are below. Nothing in this round has been run on the TV or the Mac.
+Status: **round 5: opening a title inside its app** (round 3 added the Home button helper for Google TV), not yet built into an APK here or tried on the TV. Round 2 (commit 41e8d6d) was installed by the owner; "set as home" didn't take on Google TV, and the reason and the safe path are below. Nothing in this round has been run on the TV or the Mac.
+
+## What changed in round 5: open the title inside its app
+
+Pressing a service (a Watch on chip on Home, a where-to-watch chip or "Open in" on Details) now tries to open **that title** inside the app, not just the app's home:
+
+- The links come from the **Streaming Availability API** (Movie of the Night). TMDB's where-to-watch data has no links into apps.
+- The launcher asks for a title's links only when its Details page opens or a service is pressed, keeps them for a week, and stops at **900 lookups a month**, below the free plan's limit.
+- The link is handed only to that service's app. If there's no key, no link, or the app doesn't take links, the app opens as before.
+- Where the API lists them, Details shows the **audio and subtitle languages** on that service (for example "Audio on Netflix: English, Hindi · Subtitles: English"). Otherwise it keeps the original and spoken languages from TMDB.
+- The credit the API asks for shows on Details and in Settings when its data is used.
+
+### Third key (optional): Streaming Availability
+
+1. Go to developers.movieofthenight.com and sign up for the **free plan** (no card needed). Making the account and accepting its terms is your step.
+2. Copy your API key from the dashboard.
+3. Add a third line to `local.properties`:
+
+   ```
+   streaming.apiKey=YOUR_STREAMING_AVAILABILITY_KEY
+   ```
+
+4. Build and install again. Settings → bottom of the page says "Open in the app: on".
+
+The API's docs don't state the free plan's monthly number; it was given to us as 1,000 a month, so the launcher stops at 900. Your dashboard there shows what's used.
+
+### Which apps to test on the TV
+
+How each app takes a link isn't documented, so each needs one try. In TV Makeover, open a title's Details and press each service it lists. These are the apps the launcher knows:
+
+| App | Package | Expect |
+|---|---|---|
+| Netflix | `com.netflix.ninja` | The title's page (uses the extra `source=30`) |
+| Prime Video | `com.amazon.amazonvideo.livingroom` | The title's page, or the app's home |
+| JioHotstar | `in.startv.hotstar` | Not known: India coverage for Hotstar isn't confirmed |
+| Disney+, Max, Apple TV, Paramount+, Peacock, ZEE5, SonyLIV | see `core/Providers.kt` | Only if installed |
+
+To try a link by hand from the Mac (read only for TV settings; it just opens the app):
+
+```sh
+# Which apps say they take Netflix links (read only):
+adb shell cmd package query-activities --components -a android.intent.action.VIEW -d https://www.netflix.com/title/80057281
+
+# Open a Netflix title page in the Netflix app (80057281 is Stranger Things):
+adb shell am start -a android.intent.action.VIEW -d "https://www.netflix.com/title/80057281" -e source 30 -p com.netflix.ninja
+
+# Same idea for Prime Video and JioHotstar, with a title link copied from their website:
+adb shell am start -a android.intent.action.VIEW -d "<link from amazon.com/gp/video/...>" -p com.amazon.amazonvideo.livingroom
+adb shell am start -a android.intent.action.VIEW -d "<link from hotstar.com/in/...>" -p in.startv.hotstar
+```
+
+If `am start` says "Activity not found", that app doesn't take links, and the launcher opens its home instead. `./scripts/home-logcat.sh live <TV-IP>` while pressing a service shows what was opened.
 
 ## What changed in round 4
 

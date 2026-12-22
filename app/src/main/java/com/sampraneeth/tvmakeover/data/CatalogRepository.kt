@@ -4,6 +4,9 @@ import android.content.Context
 import com.sampraneeth.tvmakeover.BuildConfig
 import com.sampraneeth.tvmakeover.core.CacheRule
 import com.sampraneeth.tvmakeover.core.CatalogUrls
+import com.sampraneeth.tvmakeover.core.MonthlyBudget
+import com.sampraneeth.tvmakeover.core.StreamJson
+import com.sampraneeth.tvmakeover.core.StreamLink
 import com.sampraneeth.tvmakeover.core.Kind
 import com.sampraneeth.tvmakeover.core.OmdbJson
 import com.sampraneeth.tvmakeover.core.Picks
@@ -47,7 +50,12 @@ enum class Source { Real, NoKeys, Offline }
 class CatalogRepository private constructor(private val context: Context) {
     private val tmdbKey = BuildConfig.TMDB_API_KEY
     private val omdbKey = BuildConfig.OMDB_API_KEY
+    private val streamingKey = BuildConfig.STREAMING_API_KEY
     val hasKeys = CatalogUrls.hasKeys(tmdbKey, omdbKey)
+    /** The optional Streaming Availability key: links that open a title inside its app. */
+    val hasStreamingKey = CatalogUrls.hasKeys(streamingKey, streamingKey)
+    private val linkLock = Mutex()
+    private val linkMemory = HashMap<String, Map<String, List<StreamLink>>>()
     private val urls = CatalogUrls(tmdbKey, omdbKey)
     // "catalog2": titles saved before logos and languages were added are fetched again.
     private val dir = File(context.cacheDir, "catalog2").apply { mkdirs() }
@@ -123,6 +131,52 @@ class CatalogRepository private constructor(private val context: Context) {
             if (omdb != null) saveDetails(full) else markFailed(title.key)
             full
         }
+    }
+
+    /**
+     * Deep links and audio/subtitle languages per country, for one title. Asked
+     * only when Details opens or a service is pressed, cached for a week, and
+     * capped each month so the free plan's limit is never reached.
+     */
+    suspend fun streamLinks(title: Title): Map<String, List<StreamLink>> = withContext(Dispatchers.IO) {
+        if (!hasStreamingKey || title.id < 0) return@withContext emptyMap()
+        val key = title.key
+        linkLock.withLock {
+            linkMemory[key]?.let { return@withContext it }
+            val file = File(linkDir, key.replace(':', '-') + ".json")
+            val saved = runCatching {
+                if (!file.exists()) null else {
+                    val text = file.readText()
+                    text.substringBefore('\n').toLong() to text.substringAfter('\n')
+                }
+            }.getOrNull()
+            if (saved != null && CacheRule.fresh(saved.first, now(), LINKS_MS)) {
+                return@withContext StreamJson.parse(saved.second).also { linkMemory[key] = it }
+            }
+            if (recentlyFailed("links:$key") || !takeStreamingBudget()) {
+                return@withContext saved?.let { StreamJson.parse(it.second) }.orEmpty()
+            }
+            val body = Http.text(StreamJson.showUrl(title.kind, title.id), headers = mapOf("X-API-Key" to streamingKey))
+            val parsed = body?.let { StreamJson.parse(it) }
+            if (body == null || parsed == null) {
+                markFailed("links:$key")
+                return@withContext saved?.let { StreamJson.parse(it.second) }.orEmpty()
+            }
+            // Keep only what the launcher shows: the three countries and this TV's.
+            val kept = parsed.filterKeys { it in keepRegions }
+            writeAtomic(file, "${now()}\n" + StreamJson.encode(kept))
+            linkMemory[key] = kept
+            kept
+        }
+    }
+
+    private val linkDir get() = File(dir, "links").apply { mkdirs() }
+
+    private fun takeStreamingBudget(): Boolean = synchronized(prefs) {
+        val month = SimpleDateFormat("yyyyMM", Locale.US).format(Date())
+        val r = MonthlyBudget.take(prefs.getString("links_month", null), prefs.getInt("links_used", 0), month, STREAMING_MONTHLY_LIMIT)
+        if (r.allowed) prefs.edit().putString("links_month", month).putInt("links_used", r.used).apply()
+        r.allowed
     }
 
     private fun refreshInBackground() {
@@ -241,6 +295,9 @@ class CatalogRepository private constructor(private val context: Context) {
         private const val MIN_POOL_PICKS = 6
         private const val OMDB_DAILY_LIMIT = 900
         private const val FAILED_MS = 12L * 60 * 60 * 1000
+        private const val LINKS_MS = 7L * 24 * 60 * 60 * 1000
+        /** Below the free plan's monthly requests, so the launcher never hits the limit. */
+        private const val STREAMING_MONTHLY_LIMIT = 900
 
         @Volatile private var instance: CatalogRepository? = null
 

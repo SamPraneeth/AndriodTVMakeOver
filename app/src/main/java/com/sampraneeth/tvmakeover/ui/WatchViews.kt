@@ -134,7 +134,12 @@ fun WhereToWatchLine(title: Title, modifier: Modifier = Modifier, perCountry: In
 /** Where to watch for Details: each country's flag, and under it one chip per service with its logo. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WhereToWatchPanel(title: Title, modifier: Modifier = Modifier) {
+fun WhereToWatchPanel(
+    title: Title,
+    modifier: Modifier = Modifier,
+    linksCredit: Boolean = false,
+    onPress: ((WatchOffer, String) -> Unit)? = null,
+) {
     val rows = Regions.rows(title.offers)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         T("Where to watch", 16.sp, weight = FontWeight.Bold)
@@ -147,10 +152,12 @@ fun WhereToWatchPanel(title: Title, modifier: Modifier = Modifier) {
                     Flag(r.code)
                     T(r.name, 12.sp, color = Tokens.TextSecondary)
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     r.offers.take(8).forEach { o ->
+                        // Each service is its own chip; OK opens the title in that app.
+                        val press = if (onPress != null) Modifier.tvFocus(14.dp, lift = LIFT_ROW) { onPress(o, r.code) } else Modifier
                         Row(
-                            Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.08f)).padding(start = 3.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
+                            press.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.08f)).padding(start = 3.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
@@ -161,7 +168,8 @@ fun WhereToWatchPanel(title: Title, modifier: Modifier = Modifier) {
                 }
             }
         }
-        T("Where to watch: JustWatch data, via TMDB. Logos belong to each service.", 11.sp, color = Tokens.TextSecondary)
+        T("Where to watch: JustWatch data, via TMDB. Logos belong to each service.", 11.sp, color = Tokens.TextSecondary, maxLines = 2)
+        if (linksCredit) T("Links, audio and subtitles: Streaming Availability API by Movie of the Night.", 11.sp, color = Tokens.TextSecondary, maxLines = 2)
     }
 }
 

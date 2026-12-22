@@ -37,6 +37,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.sampraneeth.tvmakeover.core.CatalogUrls
+import com.sampraneeth.tvmakeover.core.DeepLinks
+import com.sampraneeth.tvmakeover.core.Languages
+import com.sampraneeth.tvmakeover.core.StreamLink
 import com.sampraneeth.tvmakeover.core.Place
 import com.sampraneeth.tvmakeover.core.Providers
 import com.sampraneeth.tvmakeover.core.Ratings
@@ -52,6 +55,9 @@ fun DetailsScreen(start: Title, region: String, repo: CatalogRepository, onBack:
         value = repo.enrich(start)
     }
     val back = remember { FocusRequester() }
+    val openOffer = rememberOfferOpener()
+    // Deep links and audio/subtitle languages, fetched once per title (cached for a week).
+    val links by produceState(emptyMap<String, List<StreamLink>>(), start.key) { value = repo.streamLinks(start) }
     LaunchedEffect(start.key) {
         repeat(3) {
             withFrameNanos { }
@@ -73,7 +79,13 @@ fun DetailsScreen(start: Title, region: String, repo: CatalogRepository, onBack:
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 2.dp)) {
                         metaLine(title).forEach { T(it, 15.sp, color = Tokens.TextSecondary) }
                     }
-                    LanguageLines(title)
+                    val langLink = (links[region] ?: links["US"] ?: links.values.firstOrNull()).orEmpty().firstOrNull { it.audios.isNotEmpty() || it.subtitles.isNotEmpty() }
+                    val langLine = langLink?.let { DeepLinks.languageLine(it) }
+                    if (langLine != null) {
+                        T(Languages.originalLine(title)?.let { "$it   ·   $langLine" } ?: langLine, 13.sp, color = Tokens.TextSecondary, maxLines = 2)
+                    } else {
+                        LanguageLines(title)
+                    }
                     Gap(10.dp)
                     val scores = title.scores
                     if (scores != null) {
@@ -85,13 +97,13 @@ fun DetailsScreen(start: Title, region: String, repo: CatalogRepository, onBack:
                     }
                     Gap(10.dp)
                     T(title.overview.ifBlank { "No plot summary yet." }, 15.sp, maxLines = 3)
-                    T("Dubbed or subtitled versions depend on each service; TMDB doesn't list them.", 11.sp, color = Tokens.TextSecondary)
+                    if (langLine == null) T("Dubbed or subtitled versions depend on each service; TMDB doesn't list them.", 11.sp, color = Tokens.TextSecondary)
                 }
             }
             Gap(16.dp)
             val offer = (title.offers[region] ?: title.offers["US"]).orEmpty().firstOrNull { Providers.forId(it.providerId)?.packageName != null }
             if (offer != null) {
-                PillButton("Open in ${Providers.app(offer).name}", null, white = true) { openOffer(context, offer.providerId, offer.providerName) }
+                PillButton("Open in ${Providers.app(offer).name}", null, white = true) { openOffer(title, offer, region) }
                 Gap(16.dp)
             }
         }
@@ -102,7 +114,12 @@ fun DetailsScreen(start: Title, region: String, repo: CatalogRepository, onBack:
         ) {
             val page = CatalogUrls.imdbPage(title.imdbId)
             if (page != null) ImdbQrCard(page)
-            WhereToWatchPanel(title, Modifier.fillMaxWidth().glass(20.dp).padding(14.dp))
+            WhereToWatchPanel(
+                title,
+                Modifier.fillMaxWidth().glass(20.dp).padding(14.dp),
+                linksCredit = links.isNotEmpty(),
+                onPress = { offer, code -> openOffer(title, offer, code) },
+            )
         }
     }
 }

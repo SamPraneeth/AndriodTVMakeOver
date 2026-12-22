@@ -52,7 +52,7 @@ import com.sampraneeth.tvmakeover.system.SystemActions
 import kotlinx.coroutines.delay
 
 @Composable
-fun SettingsScreen(solidPanels: Boolean, hasKeys: Boolean, onSolidPanels: (Boolean) -> Unit, onInputs: () -> Unit) {
+fun SettingsScreen(solidPanels: Boolean, hasKeys: Boolean, hasStreamingKey: Boolean, onSolidPanels: (Boolean) -> Unit, onInputs: () -> Unit) {
     val context = LocalContext.current
     Row(
         Modifier.fillMaxSize().padding(start = Tokens.ContentStart, end = Tokens.ContentEnd, top = Tokens.ContentTop, bottom = Tokens.ContentBottom),
@@ -92,7 +92,7 @@ fun SettingsScreen(solidPanels: Boolean, hasKeys: Boolean, onSolidPanels: (Boole
                 }
             }
             Gap(12.dp)
-            AboutData(hasKeys)
+            AboutData(hasKeys, hasStreamingKey)
         }
 
         // Scrolls if a TV with large text needs more room, so nothing is cut off at the edge.
@@ -145,13 +145,18 @@ private fun HomeButtonRow() {
 
 /** Where the movie data comes from, as TMDB's terms ask, and whether the keys are in. */
 @Composable
-private fun AboutData(hasKeys: Boolean) {
+private fun AboutData(hasKeys: Boolean, hasStreamingKey: Boolean) {
     val density = LocalDensity.current
     val context = LocalContext.current
     val screenDp = context.resources.configuration.screenWidthDp
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         T(if (hasKeys) "Movie data: on (TMDB and OMDb keys added)" else "Movie data: sample titles (no TMDB and OMDb keys yet)", 13.sp, weight = FontWeight.SemiBold, maxLines = 2)
         T("This product uses the TMDB API but is not endorsed or certified by TMDB. Scores from OMDb. Where to watch: JustWatch data, via TMDB.", 12.sp, color = Tokens.TextSecondary, maxLines = 3)
+        T(
+            if (hasStreamingKey) "Open in the app: on. Links, audio and subtitles from the Streaming Availability API by Movie of the Night."
+            else "Open in the app: off (no Streaming Availability key). Services open their app's home.",
+            12.sp, color = Tokens.TextSecondary, maxLines = 3,
+        )
         val crash = remember { CrashLog.last(context) }
         if (crash != null) T("Last crash: " + crash.lines().take(2).joinToString(", "), 12.sp, color = Tokens.Amber, maxLines = 2)
         T("Screen: $screenDp dp wide, drawn at ${"%.2f".format(density.density)}x to fit.", 12.sp, color = Tokens.TextSecondary)

@@ -18,6 +18,19 @@ object SystemActions {
         return start(context, intent, quiet)
     }
 
+    /**
+     * Opens a title's page inside its app: the service's own https link, handed
+     * only to that app. Returns false if the app doesn't take links, so the
+     * caller can open the app instead.
+     */
+    fun openDeepLink(context: Context, link: String, packageName: String): Boolean {
+        if (!link.startsWith("https://")) return false
+        val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link)).setPackage(packageName)
+        // Netflix's TV app takes its web links with this extra (untested on this TV).
+        if (packageName == "com.netflix.ninja") intent.putExtra("source", "30")
+        return start(context, intent, quiet = true)
+    }
+
     fun switchInput(context: Context, inputId: String): Boolean =
         start(context, Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(inputId)))
 

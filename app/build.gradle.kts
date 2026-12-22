@@ -27,6 +27,8 @@ android {
         versionName = "0.4.0"
         buildConfigField("String", "TMDB_API_KEY", "\"${secret("tmdb.apiKey", "TMDB_API_KEY")}\"")
         buildConfigField("String", "OMDB_API_KEY", "\"${secret("omdb.apiKey", "OMDB_API_KEY")}\"")
+        // Optional: opens a title inside its app (Streaming Availability API).
+        buildConfigField("String", "STREAMING_API_KEY", "\"${secret("streaming.apiKey", "STREAMING_API_KEY")}\"")
     }
 
     buildTypes {
