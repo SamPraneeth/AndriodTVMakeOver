@@ -17,6 +17,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -99,11 +100,22 @@ private fun Launcher(repo: AppRepository, catalog: CatalogRepository, resumed: S
     }
 
     // New picks, trending and background on every fresh start.
-    val backgroundIndex = remember(freshStart) { Random.nextInt(BackdropRenderer.COUNT) }
+    // The Refresh button on Home: new picks and a new background, from the saved pool.
+    var refreshes by remember { mutableIntStateOf(0) }
+    var backgroundIndex by remember { mutableIntStateOf(Random.nextInt(BackdropRenderer.COUNT)) }
+    LaunchedEffect(freshStart, refreshes) {
+        if (freshStart > 0 || refreshes > 0) {
+            backgroundIndex = (backgroundIndex + 1 + Random.nextInt(BackdropRenderer.COUNT - 1)) % BackdropRenderer.COUNT
+        }
+    }
     val backdrop by produceState<Backdrop?>(null, backgroundIndex) {
         value = withContext(Dispatchers.Default) { BackdropRenderer.get(backgroundIndex) }
     }
-    val picks by produceState<HomePicks?>(null, freshStart) { value = catalog.homePicks() }
+    val picks by produceState<HomePicks?>(null, freshStart, refreshes) {
+        // On Refresh, leave out what's on screen now so every title changes.
+        val showing = value?.let { listOfNotNull(it.tonight) + it.row }?.map { it.key }?.toSet().orEmpty()
+        value = catalog.homePicks(exclude = if (refreshes > 0) showing else emptySet())
+    }
     val trending by produceState<List<Title>>(emptyList(), freshStart) { value = catalog.trending() }
 
     var page by remember { mutableStateOf(Page.Home) }
@@ -225,6 +237,7 @@ private fun Launcher(repo: AppRepository, catalog: CatalogRepository, resumed: S
                     onPendingDone = { pending = null },
                     onLowerFocused = { homeLower = it },
                     onOpen = ::open,
+                    onRefresh = { refreshes++ },
                 )
                 Page.Search -> SearchScreen(
                     state = search,

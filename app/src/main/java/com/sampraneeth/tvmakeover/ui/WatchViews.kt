@@ -22,7 +22,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -70,7 +72,7 @@ fun WatchChip(offer: WatchOffer, focusRequester: FocusRequester? = null, onClick
     }
 }
 
-/** Small flags for India, the US and the UK, drawn in code. */
+/** Small flags for India, the US, the UK, Australia and New Zealand, drawn in code. */
 @Composable
 fun Flag(code: String, modifier: Modifier = Modifier) {
     Canvas(modifier.size(21.dp, 14.dp).clip(RoundedCornerShape(2.dp))) {
@@ -91,18 +93,69 @@ fun Flag(code: String, modifier: Modifier = Modifier) {
                     drawCircle(Color.White, h / 40, Offset(w * 0.06f + c * w * 0.1f, stripe * 1.2f + r * stripe * 2.2f))
                 }
             }
-            "GB" -> {
-                drawRect(Color(0xFF012169))
-                drawLine(Color.White, Offset.Zero, Offset(w, h), strokeWidth = h * 0.2f)
-                drawLine(Color.White, Offset(w, 0f), Offset(0f, h), strokeWidth = h * 0.2f)
-                drawLine(Color(0xFFC8102E), Offset.Zero, Offset(w, h), strokeWidth = h * 0.07f)
-                drawLine(Color(0xFFC8102E), Offset(w, 0f), Offset(0f, h), strokeWidth = h * 0.07f)
-                drawRect(Color.White, Offset(w * 0.42f, 0f), Size(w * 0.16f, h))
-                drawRect(Color.White, Offset(0f, h * 0.36f), Size(w, h * 0.28f))
-                drawRect(Color(0xFFC8102E), Offset(w * 0.455f, 0f), Size(w * 0.09f, h))
-                drawRect(Color(0xFFC8102E), Offset(0f, h * 0.42f), Size(w, h * 0.16f))
+            "GB" -> unionJack(w, h)
+            "AU" -> {
+                drawRect(Color(0xFF00008B))
+                clipRect(0f, 0f, w / 2, h / 2) { unionJack(w / 2, h / 2) }
+                drawCircle(Color.White, h * 0.11f, Offset(w * 0.25f, h * 0.75f)) // Commonwealth Star
+                listOf(0.75f to 0.22f, 0.62f to 0.48f, 0.88f to 0.42f, 0.75f to 0.82f).forEach { (x, y) ->
+                    drawCircle(Color.White, h * 0.065f, Offset(w * x, h * y)) // Southern Cross
+                }
+                drawCircle(Color.White, h * 0.035f, Offset(w * 0.8f, h * 0.58f))
+            }
+            "NZ" -> {
+                drawRect(Color(0xFF00247D))
+                clipRect(0f, 0f, w / 2, h / 2) { unionJack(w / 2, h / 2) }
+                listOf(0.75f to 0.2f, 0.63f to 0.46f, 0.87f to 0.4f, 0.75f to 0.8f).forEach { (x, y) ->
+                    drawCircle(Color.White, h * 0.075f, Offset(w * x, h * y))
+                    drawCircle(Color(0xFFCC142B), h * 0.05f, Offset(w * x, h * y)) // red stars, white edge
+                }
             }
             else -> drawRect(Color.Gray)
+        }
+    }
+}
+
+/** The UK's flag, also the corner of Australia's and New Zealand's, drawn from the top left. */
+private fun DrawScope.unionJack(w: Float, h: Float) {
+    drawRect(Color(0xFF012169), Offset.Zero, Size(w, h))
+    drawLine(Color.White, Offset.Zero, Offset(w, h), strokeWidth = h * 0.2f)
+    drawLine(Color.White, Offset(w, 0f), Offset(0f, h), strokeWidth = h * 0.2f)
+    drawLine(Color(0xFFC8102E), Offset.Zero, Offset(w, h), strokeWidth = h * 0.07f)
+    drawLine(Color(0xFFC8102E), Offset(w, 0f), Offset(0f, h), strokeWidth = h * 0.07f)
+    drawRect(Color.White, Offset(w * 0.42f, 0f), Size(w * 0.16f, h))
+    drawRect(Color.White, Offset(0f, h * 0.36f), Size(w, h * 0.28f))
+    drawRect(Color(0xFFC8102E), Offset(w * 0.455f, 0f), Size(w * 0.09f, h))
+    drawRect(Color(0xFFC8102E), Offset(0f, h * 0.42f), Size(w, h * 0.16f))
+}
+
+/** A flag and a hyphen, so the services after it read as that country's. */
+@Composable
+fun FlagDash(code: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Flag(code)
+        T("-", 14.sp, weight = FontWeight.Bold, color = Tokens.TextSecondary)
+    }
+}
+
+/**
+ * Where to watch for Home's right side: one line per country, its flag, a
+ * hyphen, then its service logos. Five countries fit.
+ */
+@Composable
+fun WhereToWatchList(title: Title, modifier: Modifier = Modifier, perCountry: Int = 5) {
+    val rows = Regions.rows(title.offers)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        T("Where to watch", 13.sp, weight = FontWeight.SemiBold, color = Tokens.TextSecondary)
+        if (rows.isEmpty()) {
+            T("No streaming information for these countries yet.", 12.sp, color = Tokens.TextSecondary, maxLines = 2)
+        }
+        rows.forEach { r ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlagDash(r.code)
+                r.offers.take(perCountry).forEach { ProviderLogo(it, 22.dp) }
+                if (r.offers.size > perCountry) T("+${r.offers.size - perCountry}", 12.sp, color = Tokens.TextSecondary)
+            }
         }
     }
 }
@@ -123,7 +176,7 @@ fun WhereToWatchLine(title: Title, modifier: Modifier = Modifier, perCountry: In
     ) {
         rows.forEach { r ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Flag(r.code)
+                FlagDash(r.code)
                 r.offers.take(perCountry).forEach { ProviderLogo(it, 22.dp) }
                 if (r.offers.size > perCountry) T("+${r.offers.size - perCountry}", 12.sp, color = Tokens.TextSecondary)
             }
@@ -144,12 +197,12 @@ fun WhereToWatchPanel(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         T("Where to watch", 16.sp, weight = FontWeight.Bold)
         if (rows.isEmpty()) {
-            T("No streaming information for India, the US or the UK yet.", 13.sp, color = Tokens.TextSecondary, maxLines = 2)
+            T("No streaming information for India, the US, the UK, Australia or New Zealand yet.", 13.sp, color = Tokens.TextSecondary, maxLines = 2)
         }
         rows.forEach { r ->
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Flag(r.code)
+                    FlagDash(r.code)
                     T(r.name, 12.sp, color = Tokens.TextSecondary)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

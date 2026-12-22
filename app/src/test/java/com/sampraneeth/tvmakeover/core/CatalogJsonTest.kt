@@ -62,7 +62,7 @@ class CatalogJsonTest {
     }
 
     @Test
-    fun whereToWatchListsIndiaUsAndUkAndHidesEmptyOnes() {
+    fun whereToWatchListsTheFiveCountriesAndHidesEmptyOnes() {
         val offers = mapOf(
             "US" to listOf(WatchOffer(8, "Netflix", Offer.Included)),
             "GB" to emptyList(),
@@ -70,7 +70,7 @@ class CatalogJsonTest {
         val rows = Regions.rows(offers)
         assertEquals(listOf("US"), rows.map { it.code })
         assertEquals("United States", rows[0].name)
-        assertEquals(listOf("IN", "US", "GB"), Regions.shown)
+        assertEquals(listOf("IN", "US", "GB", "AU", "NZ"), Regions.shown)
     }
 
     @Test

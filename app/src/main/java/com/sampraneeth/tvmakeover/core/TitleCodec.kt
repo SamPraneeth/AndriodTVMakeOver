@@ -26,6 +26,7 @@ object TitleCodec {
             }
         })
         put("spoken", JSONArray(t.spokenLanguages))
+        if (t.imdbGenres.isNotEmpty()) put("imdbGenres", JSONArray(t.imdbGenres))
     }
 
     private fun fromJson(o: JSONObject?): Title? = runCatching {
@@ -63,6 +64,7 @@ object TitleCodec {
             runtime = s("runtime"),
             offers = offers,
             spokenLanguages = o.optJSONArray("spoken")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty(),
+            imdbGenres = o.optJSONArray("imdbGenres")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty(),
         )
     }.getOrNull()
 }

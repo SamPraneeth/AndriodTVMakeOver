@@ -6,6 +6,12 @@ import com.sampraneeth.tvmakeover.core.CacheRule
 import com.sampraneeth.tvmakeover.core.CatalogUrls
 import com.sampraneeth.tvmakeover.core.GenreBrowse
 import com.sampraneeth.tvmakeover.core.GenreEntry
+import com.sampraneeth.tvmakeover.core.GenreSource
+import com.sampraneeth.tvmakeover.core.ListKind
+import com.sampraneeth.tvmakeover.core.OmdbReply
+import com.sampraneeth.tvmakeover.core.ScoreOutcome
+import com.sampraneeth.tvmakeover.core.TopList
+import com.sampraneeth.tvmakeover.core.YearChoice
 import com.sampraneeth.tvmakeover.core.MonthlyBudget
 import com.sampraneeth.tvmakeover.core.StreamJson
 import com.sampraneeth.tvmakeover.core.StreamLink
@@ -63,6 +69,8 @@ class CatalogRepository private constructor(private val context: Context) {
     private val dir = File(context.cacheDir, "catalog2").apply { mkdirs() }
     private val prefs = context.getSharedPreferences("catalog", Context.MODE_PRIVATE)
     private val lookups = Semaphore(4)
+    /** OMDb gets at most two calls at once, so a long list doesn't trip its rate limit. */
+    private val omdbGate = Semaphore(2)
     private val detailsLock = Mutex()
     private val poolLock = Mutex()
     private var details: MutableMap<String, Pair<Long, Title>>? = null
@@ -75,8 +83,16 @@ class CatalogRepository private constructor(private val context: Context) {
     val region: String = Locale.getDefault().country.uppercase().ifBlank { "US" }.let { if (it == "UK") "GB" else it }
     private val keepRegions = (Regions.shown + region).toSet()
 
-    suspend fun homePicks(seed: Int = Random.nextInt()): HomePicks = withContext(Dispatchers.IO) {
-        if (!hasKeys) return@withContext samples(Source.NoKeys)
+    /**
+     * [exclude]: what Home shows now, for the Refresh button. Refresh picks from
+     * the saved pool, so a press costs no OMDb lookups.
+     */
+    suspend fun homePicks(seed: Int = Random.nextInt(), exclude: Set<String> = emptySet()): HomePicks = withContext(Dispatchers.IO) {
+        if (!hasKeys) {
+            if (exclude.isEmpty()) return@withContext samples(Source.NoKeys)
+            val shuffled = Picks.choose(SampleMovies.all, max = 13, seed = seed, exclude = exclude)
+            return@withContext if (shuffled.isEmpty()) samples(Source.NoKeys) else HomePicks(shuffled.first(), shuffled.drop(1), Source.NoKeys)
+        }
         val cached = readTimed(poolFile)
         val pool = when {
             cached == null || cached.second.isEmpty() -> fetchPool()
@@ -87,7 +103,8 @@ class CatalogRepository private constructor(private val context: Context) {
                 cached.second
             }
         }
-        val chosen = Picks.choose(pool, max = 13, seed = seed) // a new random set every start
+        refreshPoolRegionsOnce(pool)
+        val chosen = Picks.choose(pool, max = 13, seed = seed, exclude = exclude) // a new random set every start
         if (chosen.isEmpty()) samples(Source.Offline) else HomePicks(chosen.first(), chosen.drop(1), Source.Real)
     }
 
@@ -109,30 +126,143 @@ class CatalogRepository private constructor(private val context: Context) {
         Http.text(urls.search(query))?.let { TmdbJson.results(it, Kind.Movie) }.orEmpty().distinctBy { it.key }.take(20)
     }
 
-    /** Adds runtime, IMDb id, where to watch and the three scores. Cached for a few days. */
+    /**
+     * Adds runtime, IMDb id, where to watch, IMDb's genres and the three scores.
+     * Scores are kept 3 days (30 for titles two or more years old). A title with
+     * no score remembers why (see [scoreNote]) and is asked about again later:
+     * failed lookups after 15 minutes, "not rated yet" after a day.
+     */
     suspend fun enrich(title: Title): Title = withContext(Dispatchers.IO) {
         if (!hasKeys || title.id < 0) return@withContext title
-        cachedDetails(title.key)?.let { return@withContext it }
-        if (recentlyFailed(title.key)) return@withContext title
+        cachedEntry(title)?.let { (savedAt, cached) ->
+            return@withContext if (savedAt < regionsSince) refreshOffers(cached) else cached
+        }
+        missFor(title.key)?.let { m ->
+            if (now() - m.at < TopList.retryAfterMs(m.outcome) && m.outcome != ScoreOutcome.DailyLimit) return@withContext m.title ?: title
+            if (m.outcome == ScoreOutcome.DailyLimit && !omdbBudgetLeft()) return@withContext m.title ?: title
+        }
         lookups.withPermit {
             val d = Http.text(urls.details(title.kind, title.id))?.let { TmdbJson.details(it, title.kind, keepRegions) }
             if (d == null) {
-                markFailed(title.key)
+                recordMiss(title, ScoreOutcome.LookupFailed)
                 return@withContext title
             }
-            val imdbId = d.imdbId
-            val omdb = if (imdbId != null && takeOmdbBudget()) urls.omdb(imdbId)?.let { Http.text(it) }?.let { OmdbJson.parse(it) } else null
+            var imdbId = d.imdbId
+            var reply: OmdbReply? = if (imdbId != null) omdbCall(urls.omdb(imdbId)) else null
+            if (imdbId == null || reply?.outcome == ScoreOutcome.NotOnImdb) {
+                // TMDB often has no IMDb id for new or regional titles: ask OMDb by
+                // name and year, and use it only if it's clearly the same title.
+                val byName = omdbCall(urls.omdbByTitle(title.name, title.year, title.kind))
+                val found = byName.outcome == ScoreOutcome.Scored || byName.outcome == ScoreOutcome.NotRatedYet
+                reply = when {
+                    found && OmdbJson.sameTitle(byName, title.name, title.year) -> byName.also { imdbId = it.imdbId ?: imdbId }
+                    reply != null -> reply
+                    byName.outcome == ScoreOutcome.LookupFailed || byName.outcome == ScoreOutcome.DailyLimit -> byName
+                    else -> OmdbReply(ScoreOutcome.NotOnImdb, null)
+                }
+            }
+            val r = reply ?: OmdbReply(ScoreOutcome.NotOnImdb, null)
             val full = title.copy(
                 runtime = d.runtime,
                 imdbId = imdbId,
                 offers = d.offers,
                 spokenLanguages = d.spokenLanguages,
-                scores = omdb?.scores ?: title.scores,
-                imdbVotes = omdb?.imdbVotes ?: title.imdbVotes,
+                scores = r.result?.scores ?: title.scores,
+                imdbVotes = r.result?.imdbVotes ?: title.imdbVotes,
+                imdbGenres = r.result?.genres?.ifEmpty { null } ?: title.imdbGenres,
             )
-            if (omdb != null) saveDetails(full) else markFailed(title.key)
+            if (r.outcome == ScoreOutcome.Scored) {
+                clearMiss(full.key)
+                saveDetails(full)
+            } else {
+                recordMiss(full, r.outcome)
+            }
             full
         }
+    }
+
+    /** Why a title has no IMDb score, in words for the screen. */
+    fun scoreNote(t: Title): String = TopList.scoreNote(missFor(t.key)?.outcome)
+
+    /** One OMDb call within the daily budget; one quiet retry if the network fails. */
+    private suspend fun omdbCall(url: String?): OmdbReply {
+        if (url == null) return OmdbReply(ScoreOutcome.NotOnImdb, null)
+        if (!takeOmdbBudget()) return OmdbReply(ScoreOutcome.DailyLimit, null)
+        return omdbGate.withPermit {
+            var text = Http.text(url)
+            if (text == null) {
+                delay(1_500)
+                text = Http.text(url)
+            }
+            OmdbJson.reply(text).also { if (it.outcome == ScoreOutcome.DailyLimit) useUpOmdbBudget() }
+        }
+    }
+
+    // ---- titles with no score: why, and when to ask again ----
+
+    private class Miss(val outcome: ScoreOutcome, val at: Long, val title: Title?)
+
+    private val misses: HashMap<String, Miss> by lazy { loadMisses() }
+
+    private fun missFor(key: String): Miss? = synchronized(misses) { misses[key] }
+
+    private fun recordMiss(t: Title, outcome: ScoreOutcome) {
+        synchronized(misses) {
+            misses[t.key] = Miss(outcome, now(), t)
+            misses.entries.removeAll { now() - it.value.at > TopList.MAX_SCORE_TTL_MS }
+            saveMisses()
+        }
+    }
+
+    private fun clearMiss(key: String) {
+        synchronized(misses) { if (misses.remove(key) != null) saveMisses() }
+    }
+
+    private var missesJob: Job? = null
+
+    /** Written once things go quiet, not after every title. Call holding the misses lock. */
+    private fun saveMisses() {
+        missesJob?.cancel()
+        missesJob = background.launch {
+            delay(2_000)
+            val lines = synchronized(misses) { misses.entries.joinToString("\n") { "${it.key}|${it.value.outcome.name}|${it.value.at}" } }
+            writeAtomic(File(dir, "misses.txt"), lines)
+        }
+    }
+
+    private fun loadMisses(): HashMap<String, Miss> = runCatching {
+        val f = File(dir, "misses.txt")
+        val map = HashMap<String, Miss>()
+        if (f.exists()) f.readLines().forEach { line ->
+            val p = line.split('|')
+            if (p.size == 3) {
+                val o = runCatching { ScoreOutcome.valueOf(p[1]) }.getOrNull()
+                val at = p[2].toLongOrNull()
+                if (o != null && at != null) map[p[0]] = Miss(o, at, null)
+            }
+        }
+        map
+    }.getOrDefault(HashMap())
+
+    // ---- Australia and New Zealand were added: saved titles fetch where-to-watch again once ----
+
+    /** When this TV first ran with the five countries; titles saved before it fetch where-to-watch again. */
+    private val regionsSince: Long by lazy {
+        if (prefs.getInt("regions_version", 1) < Regions.VERSION) {
+            val t = now()
+            prefs.edit().putInt("regions_version", Regions.VERSION).putLong("regions_since", t).apply()
+            t
+        } else {
+            prefs.getLong("regions_since", 0L)
+        }
+    }
+
+    /** TMDB only (no OMDb lookup): where to watch for the five countries. */
+    private suspend fun refreshOffers(t: Title): Title = lookups.withPermit {
+        val d = Http.text(urls.details(t.kind, t.id))?.let { TmdbJson.details(it, t.kind, keepRegions) } ?: return@withPermit t
+        val fresh = t.copy(offers = d.offers, spokenLanguages = d.spokenLanguages.ifEmpty { t.spokenLanguages })
+        saveDetails(fresh)
+        fresh
     }
 
     /**
@@ -181,41 +311,83 @@ class CatalogRepository private constructor(private val context: Context) {
         r.allowed
     }
 
+    /** A genre list: the titles to show, whether OMDb's daily limit cut it short, and where it came from. */
+    data class GenreList(val titles: List<Title>, val limitHit: Boolean, val source: GenreSource?)
+
     /**
-     * Browse by genre: titles released in the last 12 months, sorted by IMDb
-     * score (no 7.5 floor). A few from each of the owner's languages first, then
-     * popular ones in any language: up to about 57 titles. The list is saved for
-     * 12 hours and scores for 3 days, so a genre costs at most ~57 OMDb lookups
-     * the first time and none when opened again the same day.
+     * Browse by genre, one kind (movies or series) at a time. All time and single
+     * years: top 50 by real IMDb score with a vote minimum (see [TopList]).
+     * Last 12 months: newest titles, best IMDb score first. TMDB candidates are
+     * saved (a week for all time and past years, a day for this year, 12 hours
+     * for the last 12 months); scores are looked up through [enrich], which
+     * caches them, so titles shared between lists are looked up once.
      */
-    suspend fun genreTitles(genre: GenreEntry, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): List<Title> =
-        withContext(Dispatchers.IO) {
-            if (!hasKeys) {
-                return@withContext GenreBrowse.sort(SampleMovies.all.filter { t -> t.genres.any { it.equals(genre.name, true) } })
-            }
-            val file = File(dir, "genre-" + genre.name.lowercase(Locale.US).filter { it.isLetterOrDigit() } + ".json")
-            readTimed(file)?.takeIf { it.second.isNotEmpty() && CacheRule.fresh(it.first, now(), GENRE_MS) }?.let {
-                return@withContext GenreBrowse.sort(it.second)
-            }
-            val (from, to) = GenreBrowse.window(java.time.LocalDate.now())
-            val kinds = listOfNotNull(genre.movieId?.let { Kind.Movie to it }, genre.seriesId?.let { Kind.Series to it })
-            fun fetch(kind: Kind, id: Int, lang: String?): List<Title> =
-                Http.text(urls.discoverRecent(kind, id, lang, from, to))?.let { TmdbJson.results(it, kind) }.orEmpty()
-            coroutineScope {
-                val perLanguage = CatalogUrls.languages.associateWith { lang ->
-                    async { kinds.flatMap { (k, id) -> fetch(k, id, lang).take(if (k == Kind.Movie) 4 else 3) } }
-                }.mapValues { it.value.await() }
-                val anyLanguage = kinds.map { (k, id) -> async { fetch(k, id, null).take(8) } }.awaitAll().flatten()
-                val candidates = GenreBrowse.mix(perLanguage, anyLanguage, perLanguageMax = 7, anyMax = 8)
-                val done = java.util.concurrent.atomic.AtomicInteger(0)
-                onProgress(0, candidates.size)
-                val enriched = candidates.map { t ->
-                    async { enrich(t).also { onProgress(done.incrementAndGet(), candidates.size) } }
-                }.awaitAll()
-                if (enriched.any { it.scores?.imdb != null }) writeTimed(file, enriched)
-                GenreBrowse.sort(enriched)
-            }
+    suspend fun genreList(
+        genre: GenreEntry,
+        kind: ListKind,
+        choice: YearChoice,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): GenreList = withContext(Dispatchers.IO) {
+        val source = TopList.source(genre, kind.kind)
+        val today = java.time.LocalDate.now()
+        if (!hasKeys) {
+            val samples = SampleMovies.all.filter { t -> t.kind == kind.kind && t.genres.any { it.equals(genre.name, true) } }
+            return@withContext GenreList(GenreBrowse.sort(samples), false, source)
         }
+        if (source == null) return@withContext GenreList(emptyList(), false, null)
+        val choiceKey = when (choice) {
+            YearChoice.AllTime -> "all"
+            YearChoice.Last12 -> "recent"
+            is YearChoice.Year -> choice.year.toString()
+        }
+        val file = File(dir, "genre-" + genre.name.lowercase(Locale.US).filter { it.isLetterOrDigit() } + "-${kind.name.lowercase(Locale.US)}-$choiceKey.json")
+        val ttl = when (choice) {
+            YearChoice.Last12 -> GENRE_MS
+            is YearChoice.Year -> if (choice.year >= today.year) DAY_MS else WEEK_MS
+            YearChoice.AllTime -> WEEK_MS
+        }
+        val saved = readTimed(file)?.takeIf { it.second.isNotEmpty() && CacheRule.fresh(it.first, now(), ttl) }?.second
+        val candidates = saved ?: fetchCandidates(source, kind.kind, choice, today).also { if (it.isNotEmpty()) writeTimed(file, it) }
+        coroutineScope {
+            val done = java.util.concurrent.atomic.AtomicInteger(0)
+            onProgress(0, candidates.size)
+            val enriched = candidates.map { t ->
+                async { enrich(t).also { onProgress(done.incrementAndGet(), candidates.size) } }
+            }.awaitAll()
+            val outcomes = enriched.groupingBy { if (it.scores?.imdb != null) ScoreOutcome.Scored else missFor(it.key)?.outcome ?: ScoreOutcome.LookupFailed }.eachCount()
+            runCatching { android.util.Log.i(LOG_TAG, "genre ${genre.name} ${kind.name} $choiceKey: ${enriched.size} candidates, $outcomes") }
+            val shown = TopList.select(enriched, choice, today.year, source)
+            GenreList(shown, limitHit = (outcomes[ScoreOutcome.DailyLimit] ?: 0) > 0, source = source)
+        }
+    }
+
+    private suspend fun fetchCandidates(source: GenreSource, kind: Kind, choice: YearChoice, today: java.time.LocalDate): List<Title> = coroutineScope {
+        fun get(url: String) = Http.text(url)?.let { TmdbJson.results(it, kind) }.orEmpty().filter { it.kind == kind }
+        if (choice == YearChoice.Last12) {
+            val (from, to) = GenreBrowse.window(today)
+            val more = if (source.borrowed) 2 else 1
+            val perLanguage = CatalogUrls.languages.associateWith { lang ->
+                async { get(urls.discoverRecent(kind, source.tmdbIds, lang, from, to)).take(6 * more) }
+            }.mapValues { it.value.await() }
+            val anyLanguage = async { get(urls.discoverRecent(kind, source.tmdbIds, null, from, to)).take(10 * more) }.await()
+            GenreBrowse.mix(perLanguage, anyLanguage, perLanguageMax = 6 * more, anyMax = 10 * more)
+        } else {
+            val year = (choice as? YearChoice.Year)?.year
+            TopList.plan(choice, kind, source.borrowed).map { q ->
+                async { get(urls.discoverTop(kind, source.tmdbIds, q.language, year, q.minTmdbVotes, q.page, today.toString())).take(q.take) }
+            }.awaitAll().flatten().distinctBy { it.key }
+        }
+    }
+
+    /** Once after Australia and New Zealand were added: the saved pool gets their where-to-watch (TMDB only). */
+    private fun refreshPoolRegionsOnce(pool: List<Title>) {
+        if (prefs.getInt("pool_regions", 1) >= Regions.VERSION || pool.isEmpty()) return
+        prefs.edit().putInt("pool_regions", Regions.VERSION).apply()
+        background.launch {
+            val refreshed = enrichAll(pool)
+            poolLock.withLock { writeTimed(poolFile, refreshed) }
+        }
+    }
 
     private fun refreshInBackground() {
         synchronized(this) {
@@ -266,6 +438,18 @@ class CatalogRepository private constructor(private val context: Context) {
         true
     }
 
+    private fun omdbBudgetLeft(): Boolean = synchronized(prefs) {
+        val day = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+        val used = if (prefs.getString("omdb_day", "") == day) prefs.getInt("omdb_used", 0) else 0
+        used < OMDB_DAILY_LIMIT
+    }
+
+    /** OMDb said its daily limit was reached: stop asking until tomorrow. */
+    private fun useUpOmdbBudget() = synchronized(prefs) {
+        val day = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+        prefs.edit().putString("omdb_day", day).putInt("omdb_used", OMDB_DAILY_LIMIT).apply()
+    }
+
     private fun recentlyFailed(key: String) = synchronized(failed) { failed[key]?.let { CacheRule.fresh(it, now(), FAILED_MS) } == true }
     private fun markFailed(key: String) = synchronized(failed) { failed[key] = now() }
 
@@ -290,16 +474,19 @@ class CatalogRepository private constructor(private val context: Context) {
         }
     }
 
-    private suspend fun cachedDetails(key: String): Title? = detailsLock.withLock {
+    /** The saved details and when they were saved, if still fresh (longer for older titles). */
+    private suspend fun cachedEntry(t: Title): Pair<Long, Title>? = detailsLock.withLock {
         val map = details ?: loadDetails().also { details = it }
-        map[key]?.takeIf { CacheRule.fresh(it.first, now(), CacheRule.DETAILS_MS) }?.second
+        map[t.key]?.takeIf { CacheRule.fresh(it.first, now(), TopList.scoreTtlMs(it.second.year, currentYear())) }
     }
+
+    private fun currentYear() = java.time.LocalDate.now().year
 
     private suspend fun saveDetails(t: Title) {
         detailsLock.withLock {
             val map = details ?: loadDetails().also { details = it }
             map[t.key] = now() to t
-            map.entries.removeAll { !CacheRule.fresh(it.value.first, now(), CacheRule.DETAILS_MS) }
+            map.entries.removeAll { !CacheRule.fresh(it.value.first, now(), TopList.MAX_SCORE_TTL_MS) }
         }
         scheduleFlush()
     }
@@ -335,6 +522,9 @@ class CatalogRepository private constructor(private val context: Context) {
         private const val FAILED_MS = 12L * 60 * 60 * 1000
         private const val LINKS_MS = 7L * 24 * 60 * 60 * 1000
         private const val GENRE_MS = 12L * 60 * 60 * 1000
+        private const val DAY_MS = 24L * 60 * 60 * 1000
+        private const val WEEK_MS = 7 * DAY_MS
+        private const val LOG_TAG = "TVMakeover"
         /** Below the free plan's monthly requests, so the launcher never hits the limit. */
         private const val STREAMING_MONTHLY_LIMIT = 900
 

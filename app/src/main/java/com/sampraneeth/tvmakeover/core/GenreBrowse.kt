@@ -60,6 +60,17 @@ object GenreBrowse {
         }
     }
 
+    /**
+     * Which grid row to show at the top when [focusedRow] has focus, so two full
+     * rows always show: scroll up when focus goes above, down when it goes
+     * below the second row.
+     */
+    fun topRow(focusedRow: Int, currentTop: Int): Int = when {
+        focusedRow < currentTop -> focusedRow
+        focusedRow > currentTop + 1 -> focusedRow - 1
+        else -> currentTop
+    }
+
     fun window(today: LocalDate): Pair<String, String> = today.minusYears(1).toString() to today.toString()
 
     /** Highest IMDb score first; titles without one go last, in the order they came. */

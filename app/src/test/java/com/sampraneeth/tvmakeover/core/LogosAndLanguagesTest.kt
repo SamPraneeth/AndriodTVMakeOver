@@ -56,8 +56,8 @@ class LogosAndLanguagesTest {
     }
 
     @Test
-    fun flagsForTheThreeCountries() {
-        assertEquals(listOf("IN", "US", "GB"), Regions.shown)
+    fun flagsForTheFiveCountries() {
+        assertEquals(listOf("IN", "US", "GB", "AU", "NZ"), Regions.shown)
         assertEquals("United Kingdom", Regions.rows(mapOf("GB" to listOf(WatchOffer(8, "Netflix", Offer.Included)))).single().name)
     }
 }
