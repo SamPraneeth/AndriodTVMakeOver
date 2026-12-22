@@ -3,6 +3,10 @@
 
     <!-- Movie data, posters and scores from TMDB and OMDb. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Whether a VPN is on (the VPN line on Home). Granted at install, no prompt. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Continue watching: Android's Watch Next list. Off until the owner grants it from the Mac. -->
+    <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -27,6 +31,12 @@
             <action android:name="android.media.tv.TvInputService" />
         </intent>
         <provider android:authorities="android.media.tv" />
+        <!-- The search box's microphone: Google's speech input. -->
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <!-- The Google Play Store tile. -->
+        <package android:name="com.android.vending" />
         <!-- Extras from the phase 1 list: read only, to show whether each is on. -->
         <package android:name="tv.samba.ssm.ui" />
         <package android:name="com.tcl.tv.plus" />

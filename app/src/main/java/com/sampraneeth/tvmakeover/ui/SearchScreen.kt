@@ -29,6 +29,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
@@ -59,6 +60,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** What's typed and found, kept while Details is open so Back returns to it. */
 @Stable
@@ -81,9 +83,12 @@ class SearchState {
     var genreTitles by mutableStateOf<List<Title>>(emptyList())
     /** Movies or series; opens on Movies and stays when the genre or year changes. */
     var listKind by mutableStateOf(ListKind.Movies)
-    var year by mutableStateOf<YearChoice>(YearChoice.AllTime)
-    /** True while the left list shows years instead of genres. */
-    var pickingYear by mutableStateOf(false)
+    /** The year chosen in By year. By genre always uses All time. */
+    var yearPick by mutableStateOf<YearChoice>(YearChoice.Year(java.time.LocalDate.now().year))
+    /** Original language or audio language; All languages to start. */
+    var language by mutableStateOf(TopList.languages.first())
+    /** True while the left list shows languages instead of genres or years. */
+    var pickingLanguage by mutableStateOf(false)
     var genreLimitHit by mutableStateOf(false)
     var genreSource by mutableStateOf<GenreSource?>(null)
     /** Which genre, kind and year [genreTitles] belongs to, so coming back from Details doesn't load again. */
@@ -91,8 +96,15 @@ class SearchState {
     /** The grid row shown at the top, so it scrolls by whole rows (two full rows always show). */
     var genreTopRow by mutableIntStateOf(0)
     val yearTab = FocusRequester()
+    val languagePill = FocusRequester()
+    val searchBar = FocusRequester()
     private val yearRows = HashMap<String, FocusRequester>()
     fun yearFocus(label: String) = yearRows.getOrPut(label) { FocusRequester() }
+    private val languageRows = HashMap<String, FocusRequester>()
+    fun languageFocus(label: String) = languageRows.getOrPut(label) { FocusRequester() }
+
+    /** The years a list covers: All time in By genre, the picked year in By year. */
+    val year: YearChoice get() = if (mode == SearchMode.Year) yearPick else YearChoice.AllTime
     var genreLoading by mutableStateOf(false)
     var genreDone by mutableStateOf(0)
     var genreTotal by mutableStateOf(0)
@@ -106,7 +118,7 @@ class SearchState {
     fun genreFocus(name: String) = genreRows.getOrPut(name) { FocusRequester() }
 }
 
-enum class SearchMode { Name, Genre }
+enum class SearchMode { Name, Genre, Year }
 
 private val letters = listOf("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "-", "'")
 private val numbers = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "&", ".", ":", "!")
@@ -114,6 +126,12 @@ private val numbers = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "
 /** Search movies and series with the on-screen keyboard. Results show the three scores and an IMDb QR code. */
 @Composable
 fun SearchScreen(state: SearchState, repo: CatalogRepository, focusKeys: Boolean, returnKey: String?, onFocusDone: () -> Unit, onOpen: (Title) -> Unit) {
+    val scope = rememberCoroutineScope()
+    // The microphone: Google's speech input types the words into the search box.
+    val voice = rememberVoiceSearch { words ->
+        state.mode = SearchMode.Name
+        state.query = SearchText.fromSpeech(words)
+    }
     LaunchedEffect(state.query) {
         val q = SearchText.normalized(state.query)
         if (!SearchText.ready(q)) {
@@ -135,16 +153,18 @@ fun SearchScreen(state: SearchState, repo: CatalogRepository, focusKeys: Boolean
         val top = coroutineScope { found.take(6).map { async { repo.enrich(it) } }.awaitAll() }
         state.results = top + found.drop(6)
     }
-    LaunchedEffect(state.genre, state.listKind, state.year) {
-        val g = state.genre ?: return@LaunchedEffect
-        val id = "${g.name}|${state.listKind}|${state.year.label}"
+    LaunchedEffect(state.mode, state.genre, state.listKind, state.yearPick, state.language) {
+        if (state.mode == SearchMode.Name) return@LaunchedEffect
+        // By year: every genre. By genre: the chosen genre, all time.
+        val g = if (state.mode == SearchMode.Year) GenreBrowse.ALL else state.genre ?: return@LaunchedEffect
+        val id = "${g.name}|${state.listKind}|${state.year.label}|${state.language.code}"
         if (state.genreFor == id && !state.genreLoading) return@LaunchedEffect
         state.genreTitles = emptyList()
         state.genreDone = 0
         state.genreTotal = 0
         state.genreLoading = true
         // The list appears once, already sorted, so nothing moves under the focus.
-        val list = repo.genreList(g, state.listKind, state.year) { done, total ->
+        val list = repo.genreList(g, state.listKind, state.year, state.language.code) { done, total ->
             state.genreDone = done
             state.genreTotal = total
         }
@@ -161,14 +181,17 @@ fun SearchScreen(state: SearchState, repo: CatalogRepository, focusKeys: Boolean
         if (!focusKeys) return@LaunchedEffect
         // Back from Details: focus what was opened. Coming from the side panel:
         // the first key, or in genre mode the chosen genre.
-        val target = if (state.mode == SearchMode.Genre) {
+        val target = if (state.mode != SearchMode.Name) {
             val i = returnKey?.let { k -> state.genreTitles.indexOfFirst { it.key == k } } ?: -1
             if (i >= 0) {
                 state.genreGrid.scrollToItem(state.genreTopRow * GRID_COLUMNS)
                 state.rowFocus(returnKey!!)
+            } else if (state.mode == SearchMode.Year) {
+                state.genreList.scrollToItem(TopList.yearTabChoices(java.time.LocalDate.now().year).indexOf(state.yearPick).coerceAtLeast(0))
+                state.yearFocus(state.yearPick.label)
             } else {
-                val g = state.genre ?: GenreBrowse.all.first()
-                state.genreList.scrollToItem(GenreBrowse.all.indexOf(g).coerceAtLeast(0))
+                val g = state.genre ?: GenreBrowse.listed.first()
+                state.genreList.scrollToItem(GenreBrowse.listed.indexOf(g).coerceAtLeast(0))
                 state.genreFocus(g.name)
             }
         } else {
@@ -187,23 +210,54 @@ fun SearchScreen(state: SearchState, repo: CatalogRepository, focusKeys: Boolean
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Tokens.TileGap),
         ) {
+            // The big bar can always be reached and pressed: it goes to By name and the keyboard.
             Row(
-                Modifier.weight(1f).fillMaxHeight().glass(22.dp).padding(horizontal = 16.dp),
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .tvFocus(22.dp, lift = LIFT_ROW, focusRequester = state.searchBar) {
+                        state.mode = SearchMode.Name
+                        state.pickingLanguage = false
+                        scope.launch {
+                            repeat(3) {
+                                withFrameNanos { }
+                                runCatching { state.firstKey.requestFocus() }
+                            }
+                        }
+                    }
+                    .glass(22.dp)
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(Glyph.Search, 17.dp)
-                when {
-                    state.mode == SearchMode.Genre -> T("Top titles in a genre by IMDb score", 16.sp, color = Tokens.TextSecondary)
-                    state.query.isEmpty() -> T("Movies and series, typed with the keys below", 16.sp, color = Tokens.TextSecondary)
-                    else -> T(state.query + "|", 19.sp, weight = FontWeight.SemiBold)
+                Box(Modifier.weight(1f)) {
+                    when {
+                        state.mode == SearchMode.Genre -> T("Type a name, or browse a genre below", 16.sp, color = Tokens.TextSecondary)
+                        state.mode == SearchMode.Year -> T("Type a name, or browse a year below", 16.sp, color = Tokens.TextSecondary)
+                        state.query.isEmpty() -> T("Movies and series, typed or spoken", 16.sp, color = Tokens.TextSecondary)
+                        else -> T(state.query + "|", 19.sp, weight = FontWeight.SemiBold)
+                    }
                 }
             }
-            PillButton("By name", null, white = state.mode == SearchMode.Name, focusRequester = state.nameTab) { state.mode = SearchMode.Name }
-            PillButton("By genre", null, white = state.mode == SearchMode.Genre, focusRequester = state.genreTab) { state.mode = SearchMode.Genre }
+            if (voice.available) {
+                MicButton { voice.listen() }
+            }
+            PillButton("By name", null, white = state.mode == SearchMode.Name, focusRequester = state.nameTab) {
+                state.mode = SearchMode.Name
+                state.pickingLanguage = false
+            }
+            PillButton("By genre", null, white = state.mode == SearchMode.Genre, focusRequester = state.genreTab) {
+                state.mode = SearchMode.Genre
+                state.pickingLanguage = false
+            }
+            PillButton("By year", null, white = state.mode == SearchMode.Year, focusRequester = state.yearTab) {
+                state.mode = SearchMode.Year
+                state.pickingLanguage = false
+            }
         }
         Gap(14.dp)
-        if (state.mode == SearchMode.Genre) {
+        if (state.mode != SearchMode.Name) {
             GenreBrowser(state, repo, Modifier.fillMaxWidth().weight(1f), onOpen)
             return@Column
         }
@@ -332,20 +386,24 @@ private fun Preview(start: Title, repo: CatalogRepository, onOpen: (Title) -> Un
 @Composable
 private fun GenreBrowser(state: SearchState, repo: CatalogRepository, modifier: Modifier, onOpen: (Title) -> Unit) {
     val currentYear = remember { java.time.LocalDate.now().year }
-    // Back while choosing a year closes the year list instead of leaving Search.
-    BackHandler(enabled = state.pickingYear) { state.pickingYear = false }
-    var yearListOpened by remember { mutableStateOf(false) }
-    LaunchedEffect(state.pickingYear) {
-        // The year list and the genre list share one scroll position: put it back each time.
-        val target = if (state.pickingYear) {
-            yearListOpened = true
-            state.genreList.scrollToItem(TopList.years(currentYear).indexOf(state.year).coerceAtLeast(0))
-            state.yearFocus(state.year.label)
+    val byYear = state.mode == SearchMode.Year
+    // Back while choosing a language closes the language list instead of leaving Search.
+    BackHandler(enabled = state.pickingLanguage) { state.pickingLanguage = false }
+    var languageListOpened by remember { mutableStateOf(false) }
+    LaunchedEffect(state.pickingLanguage) {
+        // The language list and the genre or year list share one scroll position: put it back each time.
+        val target = if (state.pickingLanguage) {
+            languageListOpened = true
+            state.genreList.scrollToItem(TopList.languages.indexOf(state.language).coerceAtLeast(0))
+            state.languageFocus(state.language.label)
         } else {
-            if (!yearListOpened) return@LaunchedEffect
-            yearListOpened = false
-            state.genreList.scrollToItem(GenreBrowse.all.indexOfFirst { it.name == state.genre?.name }.coerceAtLeast(0))
-            state.yearTab
+            if (!languageListOpened) return@LaunchedEffect
+            languageListOpened = false
+            state.genreList.scrollToItem(
+                if (byYear) TopList.yearTabChoices(currentYear).indexOf(state.yearPick).coerceAtLeast(0)
+                else GenreBrowse.listed.indexOfFirst { it.name == state.genre?.name }.coerceAtLeast(0),
+            )
+            state.languagePill
         }
         repeat(3) {
             withFrameNanos { }
@@ -361,28 +419,23 @@ private fun GenreBrowser(state: SearchState, repo: CatalogRepository, modifier: 
         state.genreGrid.scrollToItem(top * GRID_COLUMNS)
     }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Tokens.TileGap)) {
-        if (state.pickingYear) {
-            LazyColumn(
-                Modifier.width(168.dp).fillMaxHeight().glass(22.dp),
-                state = state.genreList,
-                contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(TopList.years(currentYear), key = { "year-" + it.label }) { y ->
-                    GenreRow(y.label, chosen = state.year == y, state.yearFocus(y.label)) {
-                        state.year = y
-                        state.pickingYear = false
+        LazyColumn(
+            Modifier.width(168.dp).fillMaxHeight().glass(22.dp),
+            state = state.genreList,
+            contentPadding = PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            when {
+                state.pickingLanguage -> items(TopList.languages, key = { "lang-" + it.label }) { l ->
+                    GenreRow(l.label, chosen = state.language == l, state.languageFocus(l.label)) {
+                        state.language = l
+                        state.pickingLanguage = false
                     }
                 }
-            }
-        } else {
-            LazyColumn(
-                Modifier.width(168.dp).fillMaxHeight().glass(22.dp),
-                state = state.genreList,
-                contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(GenreBrowse.all, key = { it.name }) { g ->
+                byYear -> items(TopList.yearTabChoices(currentYear), key = { "year-" + it.label }) { y ->
+                    GenreRow(y.label, chosen = state.yearPick == y, state.yearFocus(y.label)) { state.yearPick = y }
+                }
+                else -> items(GenreBrowse.listed, key = { it.name }) { g ->
                     GenreRow(g.name, chosen = state.genre?.name == g.name, state.genreFocus(g.name)) { state.genre = g }
                 }
             }
@@ -390,7 +443,7 @@ private fun GenreBrowser(state: SearchState, repo: CatalogRepository, modifier: 
         // Text sits 16 dp in; the grid sits 6 dp in with 10 dp of its own padding,
         // so posters line up at 16 dp and the focus ring on the outer ones isn't cut off.
         Column(Modifier.weight(1f).fillMaxHeight().glass(22.dp).padding(vertical = 16.dp, horizontal = 6.dp)) {
-            val g = state.genre
+            val g = if (byYear) GenreBrowse.ALL else state.genre
             val list = state.genreTitles
             val loading = state.genreLoading
             Row(
@@ -399,9 +452,9 @@ private fun GenreBrowser(state: SearchState, repo: CatalogRepository, modifier: 
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val text = if (g == null) {
-                    "Pick a genre for its top titles by IMDb score, in your languages too."
+                    "Pick a genre, or All genres, for the top titles by IMDb score."
                 } else {
-                    val head = TopList.header(g, state.listKind, state.year, loading, state.genreDone, state.genreTotal, list.size, repo.hasKeys, state.genreLimitHit, currentYear)
+                    val head = TopList.header(g, state.listKind, state.year, loading, state.genreDone, state.genreTotal, list.size, repo.hasKeys, state.genreLimitHit, currentYear, state.language)
                     val note = if (loading) null else TopList.sourceNote(g, state.listKind, state.genreSource ?: TopList.source(g, state.listKind.kind))
                     listOfNotNull(head, note).joinToString(" ")
                 }
@@ -410,7 +463,7 @@ private fun GenreBrowser(state: SearchState, repo: CatalogRepository, modifier: 
                 ListKind.entries.forEach { k ->
                     SmallPill(k.label, selected = state.listKind == k) { state.listKind = k }
                 }
-                SmallPill(state.year.label, selected = false, focusRequester = state.yearTab) { state.pickingYear = !state.pickingYear }
+                SmallPill(state.language.label, selected = false, focusRequester = state.languagePill) { state.pickingLanguage = !state.pickingLanguage }
             }
             Gap(4.dp)
             if (loading) {
@@ -449,7 +502,7 @@ private fun GenreBrowser(state: SearchState, repo: CatalogRepository, modifier: 
     }
 }
 
-/** A small pill for the Movies / Series switch and the year. */
+/** A small pill for the Movies / Series switch and the language. */
 @Composable
 private fun SmallPill(label: String, selected: Boolean, focusRequester: FocusRequester? = null, onClick: () -> Unit) {
     val base = Modifier.tvFocus(14.dp, lift = LIFT_ROW, focusRequester = focusRequester, onClick = onClick)

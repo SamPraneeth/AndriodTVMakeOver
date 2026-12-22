@@ -47,6 +47,10 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.sampraneeth.tvmakeover.core.MacCommands
 import com.sampraneeth.tvmakeover.core.Memory
 import com.sampraneeth.tvmakeover.system.CrashLog
+import com.sampraneeth.tvmakeover.system.WatchNextReader
+import com.sampraneeth.tvmakeover.system.MyLanguage
+import com.sampraneeth.tvmakeover.system.VpnWatcher
+import com.sampraneeth.tvmakeover.core.VpnCountry
 import com.sampraneeth.tvmakeover.system.HelperStatus
 import com.sampraneeth.tvmakeover.core.HomeHelper
 import com.sampraneeth.tvmakeover.system.HomeButtonService
@@ -92,6 +96,9 @@ fun SettingsScreen(solidPanels: Boolean, hasKeys: Boolean, hasStreamingKey: Bool
                     }
                     Toggle(on = !solidPanels)
                 }
+                VpnCountryRow()
+                MyLanguageRow()
+                ContinueWatchingRow()
             }
             Gap(12.dp)
             AboutData(hasKeys, hasStreamingKey)
@@ -315,3 +322,69 @@ fun QrCode(text: String, modifier: Modifier = Modifier) {
 
 /** Seconds on this page before "on but not running" counts (the helper takes a moment to start). */
 private const val NOT_RUNNING_AFTER_S = 3
+
+/**
+ * The VPN line's country. Off to start: when on, TV Makeover asks country.is
+ * which country the TV's internet address is in, each time the VPN connects or
+ * changes server. Whether a VPN is on needs no lookup.
+ */
+@Composable
+private fun VpnCountryRow() {
+    val context = LocalContext.current
+    var on by remember { mutableStateOf(VpnWatcher.lookupOn(context)) }
+    SettingToggle(
+        "VPN country on Home",
+        if (on) "On: asks ${VpnCountry.SERVICE} when the VPN connects. It sees only the TV's internet address."
+        else "Off: Home shows VPN on or off, without the country. On asks ${VpnCountry.SERVICE}.",
+        on,
+    ) {
+        on = !on
+        VpnWatcher.setLookupOn(context, on)
+    }
+}
+
+/** The language listed first for audio on Details, with the services that have it. */
+@Composable
+private fun MyLanguageRow() {
+    val context = LocalContext.current
+    var lang by remember { mutableStateOf(MyLanguage.get(context)) }
+    Row(
+        Modifier.fillMaxWidth().tvFocus(12.dp, lift = LIFT_ROW) { lang = MyLanguage.next(context) }.padding(horizontal = 6.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            T("My language: $lang", 15.sp, weight = FontWeight.SemiBold)
+            T("Listed first in audio on Details, with the services that have it. OK changes it.", 13.sp, color = Tokens.TextSecondary, maxLines = 2)
+        }
+    }
+}
+
+/** Whether Continue watching can read Android's Watch Next list (the owner grants it from the Mac). */
+@Composable
+private fun ContinueWatchingRow() {
+    val context = LocalContext.current
+    val resumed by LocalResumed.current
+    val granted = remember(resumed) { WatchNextReader.granted(context) }
+    Column(Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
+        T("Continue watching: ${if (granted) "on" else "off"}", 15.sp, weight = FontWeight.SemiBold)
+        T(
+            if (granted) "Shows on Home when apps share what you were watching. Apps that don't share it can't show."
+            else "From the Mac: adb shell pm grant com.sampraneeth.tvmakeover ${WatchNextReader.PERMISSION}",
+            12.sp, color = Tokens.TextSecondary, maxLines = 3,
+        )
+    }
+}
+
+@Composable
+private fun SettingToggle(title: String, note: String, on: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().tvFocus(12.dp, lift = LIFT_ROW, onClick = onClick).padding(horizontal = 6.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            T(title, 15.sp, weight = FontWeight.SemiBold)
+            T(note, 13.sp, color = Tokens.TextSecondary, maxLines = 2)
+        }
+        Toggle(on = on)
+    }
+}

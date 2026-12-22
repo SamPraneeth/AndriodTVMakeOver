@@ -232,6 +232,9 @@ object Regions {
     /** Bumped when [shown] changes, so saved titles fetch where-to-watch again once. */
     const val VERSION = 2
 
-    fun rows(offers: Map<String, List<WatchOffer>>): List<RegionRow> =
-        shown.mapNotNull { code -> offers[code]?.takeIf { it.isNotEmpty() }?.let { RegionRow(code, names.getValue(code), it) } }
+    /** [first]: a country to list first (the VPN's), if it's one of the five. */
+    fun rows(offers: Map<String, List<WatchOffer>>, first: String? = null): List<RegionRow> {
+        val order = if (first != null && first in shown) listOf(first) + (shown - first) else shown
+        return order.mapNotNull { code -> offers[code]?.takeIf { it.isNotEmpty() }?.let { RegionRow(code, names.getValue(code), it) } }
+    }
 }

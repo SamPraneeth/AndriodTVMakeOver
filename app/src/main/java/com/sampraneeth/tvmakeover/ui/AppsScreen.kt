@@ -1,5 +1,6 @@
 package com.sampraneeth.tvmakeover.ui
 
+import com.sampraneeth.tvmakeover.core.HomeApps
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +51,7 @@ fun AppsScreen(apps: List<LauncherApp>) {
     val repo = remember { ExtrasRepository(context) }
     var extras by remember { mutableStateOf<List<ExtraRow>?>(null) }
     val scope = rememberCoroutineScope()
+    var playNote by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { extras = withContext(Dispatchers.IO) { repo.load() } }
 
     Row(
@@ -73,12 +75,19 @@ fun AppsScreen(apps: List<LauncherApp>) {
                 verticalArrangement = Arrangement.spacedBy(Tokens.TileGap),
                 modifier = Modifier.weight(1f).requiredWidth(colWidth + 28.dp), // centred, so the padding sits outside the column
             ) {
+                // Add apps from the Google Play Store (its own icon from the TV).
+                item(key = "play-store-tile") {
+                    PlayStoreTile(apps.firstOrNull { it.entry.packageName == HomeApps.PLAY_STORE }, Modifier.fillMaxWidth().height(74.dp)) {
+                        playNote = if (SystemActions.launchApp(context, HomeApps.PLAY_STORE, quiet = true)) null else "The Play Store didn't open on this TV."
+                    }
+                }
                 items(apps, key = { it.entry.packageName }) { app ->
                     AppTile(app, Modifier.fillMaxWidth().height(74.dp)) {
                         SystemActions.launchApp(context, app.entry.packageName)
                     }
                 }
             }
+            playNote?.let { T(it, 12.sp, color = Tokens.Amber) }
             Note(Glyph.LinkOut, "Each app opens in its own design. Only its tile here matches ours.")
         }
         }

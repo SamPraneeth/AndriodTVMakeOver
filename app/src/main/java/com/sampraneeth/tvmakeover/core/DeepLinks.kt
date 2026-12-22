@@ -110,6 +110,30 @@ object DeepLinks {
         return parts.takeIf { it.isNotEmpty() }?.joinToString("   ·   ")
     }
 
+    /**
+     * Audio across every country and service the API returned, not just one.
+     * [preferred] (the owner's language, for example "Telugu") comes first, with
+     * where it's offered: "Telugu audio: Prime Video (India)". Then all audio
+     * languages, then subtitles. Countries in [countryOrder] first.
+     */
+    fun audioLines(links: Map<String, List<StreamLink>>, preferred: String?, countryOrder: List<String>, countryName: (String) -> String): List<String> {
+        val countries = links.keys.sortedBy { c -> countryOrder.indexOf(c).let { if (it < 0) Int.MAX_VALUE else it } }
+        val all = countries.flatMap { c -> links[c].orEmpty().map { c to it } }
+        val audios = all.flatMap { it.second.audios }.distinct()
+        val subs = all.flatMap { it.second.subtitles }.distinct()
+        fun first(list: List<String>) = if (preferred != null && preferred in list) listOf(preferred) + (list - preferred) else list
+        val lines = ArrayList<String>()
+        if (preferred != null) {
+            val where = all.filter { preferred in it.second.audios }
+                .map { (c, l) -> "${l.serviceName} (${countryName(c)})" }
+                .distinct()
+            if (where.isNotEmpty()) lines += "$preferred audio: " + where.take(4).joinToString(", ")
+        }
+        if (audios.isNotEmpty()) lines += "Audio: " + first(audios).take(8).joinToString(", ")
+        if (subs.isNotEmpty()) lines += "Subtitles: " + first(subs).take(6).joinToString(", ")
+        return lines
+    }
+
     private fun simple(s: String) = s.lowercase(Locale.US).replace(Regex("[^a-z0-9]"), "").removeSuffix("plus")
 }
 

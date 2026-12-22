@@ -11,6 +11,10 @@ object SearchText {
     fun clear(@Suppress("UNUSED_PARAMETER") q: String): String = ""
     fun normalized(q: String): String = q.trim().replace(Regex("\\s+"), " ")
     fun ready(q: String): Boolean = normalized(q).length >= 2
+
+    /** Spoken words as typed text: lower case, one space between words, no ending full stop, at most [MAX] letters. */
+    fun fromSpeech(words: String): String =
+        normalized(words).lowercase(java.util.Locale.ROOT).trimEnd('.', '?', '!').take(MAX)
 }
 
 /**

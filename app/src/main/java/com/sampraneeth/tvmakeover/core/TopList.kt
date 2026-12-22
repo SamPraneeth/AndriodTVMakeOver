@@ -26,6 +26,9 @@ sealed class YearChoice {
     }
 }
 
+/** A language filter: null code means all languages. Matches a title's original language (TMDB doesn't list dubs). */
+data class LanguageChoice(val code: String?, val label: String)
+
 /**
  * Where a genre's candidates come from on TMDB. [imdbWord] is IMDb's name for
  * the genre; when [borrowed] is true TMDB has no such genre for this kind, so
@@ -60,11 +63,45 @@ object TopList {
 
     const val OLDEST_YEAR = 1950
 
-    fun minVotes(choice: YearChoice, currentYear: Int): Int = when (choice) {
-        YearChoice.AllTime -> ALL_TIME_MIN_VOTES
-        YearChoice.Last12 -> 0
-        is YearChoice.Year -> if (choice.year >= currentYear - 1) RECENT_YEAR_MIN_VOTES else YEAR_MIN_VOTES
+    /** All languages first, then the owner's seven. */
+    val languages = listOf(
+        LanguageChoice(null, "All languages"),
+        LanguageChoice("en", "English"),
+        LanguageChoice("te", "Telugu"),
+        LanguageChoice("hi", "Hindi"),
+        LanguageChoice("ml", "Malayalam"),
+        LanguageChoice("ta", "Tamil"),
+        LanguageChoice("kn", "Kannada"),
+        LanguageChoice("es", "Spanish"),
+    )
+
+    /**
+     * IMDb vote minimums by language: all time, a single year, this year and last
+     * year. One language has far fewer IMDb voters than all of them together, so
+     * 10,000 would leave a Kannada or Telugu list nearly empty.
+     */
+    private val votesByLanguage = mapOf(
+        "en" to Triple(ALL_TIME_MIN_VOTES, YEAR_MIN_VOTES, RECENT_YEAR_MIN_VOTES),
+        "hi" to Triple(5_000, 500, 150),
+        "es" to Triple(5_000, 500, 150),
+        "te" to Triple(2_500, 250, 100),
+        "ta" to Triple(2_500, 250, 100),
+        "ml" to Triple(2_500, 250, 100),
+        "kn" to Triple(1_000, 100, 50),
+    )
+
+    fun minVotes(choice: YearChoice, currentYear: Int, language: String? = null): Int {
+        val (all, year, recent) = language?.let { votesByLanguage[it] } ?: Triple(ALL_TIME_MIN_VOTES, YEAR_MIN_VOTES, RECENT_YEAR_MIN_VOTES)
+        return when (choice) {
+            YearChoice.AllTime -> all
+            YearChoice.Last12 -> 0
+            is YearChoice.Year -> if (choice.year >= currentYear - 1) recent else year
+        }
     }
+
+    /** By year's list: the last 12 months, then each year, newest first. */
+    fun yearTabChoices(currentYear: Int): List<YearChoice> =
+        listOf(YearChoice.Last12) + (currentYear downTo OLDEST_YEAR).map { YearChoice.Year(it) }
 
     /** All time first, then the last 12 months, then each year, newest first. */
     fun years(currentYear: Int): List<YearChoice> =
@@ -89,7 +126,7 @@ object TopList {
     private val sharedSeriesGenres = setOf(10759, 10765, 10768)
 
     /** Null when neither TMDB nor IMDb has this genre for this kind (Kids and Reality movies). */
-    fun source(g: GenreEntry, kind: Kind): GenreSource? = when (kind) {
+    fun source(g: GenreEntry, kind: Kind): GenreSource? = if (g == GenreBrowse.ALL) GenreSource(emptyList(), null, borrowed = false) else when (kind) {
         Kind.Movie -> g.movieId?.let { GenreSource(listOf(it), null, borrowed = false) }
         Kind.Series -> when {
             g.seriesId != null && g.seriesId in sharedSeriesGenres -> GenreSource(listOf(g.seriesId), imdbWord(g), borrowed = false)
@@ -110,8 +147,17 @@ object TopList {
     }
 
     /** TMDB calls for candidates. More pages for a borrowed genre, since many are dropped. */
-    fun plan(choice: YearChoice, kind: Kind, borrowed: Boolean): List<CandidateQuery> {
+    fun plan(choice: YearChoice, kind: Kind, borrowed: Boolean, language: String? = null): List<CandidateQuery> {
         val movie = kind == Kind.Movie
+        if (language != null) {
+            // One language: three pages of its best-rated titles (four for a borrowed genre).
+            val pages = if (borrowed) 4 else 3
+            val floor = when (choice) {
+                YearChoice.AllTime -> if (movie) 50 else 15
+                else -> 3
+            }
+            return (1..pages).map { CandidateQuery(language, floor, it, 20) }
+        }
         val anyPages = when (choice) {
             YearChoice.AllTime -> if (borrowed) 4 else 2
             else -> if (borrowed) 3 else 2
@@ -138,10 +184,12 @@ object TopList {
      * score and enough votes, best first (ties: more votes first), at most 50.
      * Last 12 months: every title, best score first, ones without a score last.
      */
-    fun select(titles: List<Title>, choice: YearChoice, currentYear: Int, source: GenreSource): List<Title> {
-        val inGenre = titles.distinctBy { it.key }.filter { matchesGenre(it, source) }
+    fun select(titles: List<Title>, choice: YearChoice, currentYear: Int, source: GenreSource, language: String? = null): List<Title> {
+        val inGenre = titles.distinctBy { it.key }
+            .filter { matchesGenre(it, source) }
+            .filter { language == null || it.language == language }
         if (choice == YearChoice.Last12) return GenreBrowse.sort(inGenre).take(MAX)
-        val floor = minVotes(choice, currentYear)
+        val floor = minVotes(choice, currentYear, language)
         return inGenre
             .filter { it.scores?.imdb != null && it.imdbVotes >= floor }
             .sortedWith(compareByDescending<Title> { it.scores?.imdb }.thenByDescending { it.imdbVotes })
@@ -201,9 +249,10 @@ object TopList {
         hasKeys: Boolean,
         limitHit: Boolean,
         currentYear: Int,
+        language: LanguageChoice? = null,
     ): String {
-        val what = "${g.name} ${kind.plural}"
-        val floor = NumberFormat.getIntegerInstance(Locale.US).format(minVotes(choice, currentYear))
+        val what = listOfNotNull(language?.takeIf { it.code != null }?.label, g.name.takeIf { g != GenreBrowse.ALL }, kind.plural).joinToString(" ")
+        val floor = NumberFormat.getIntegerInstance(Locale.US).format(minVotes(choice, currentYear, language?.code))
         val span = when (choice) {
             YearChoice.AllTime -> "all time"
             YearChoice.Last12 -> "last 12 months"

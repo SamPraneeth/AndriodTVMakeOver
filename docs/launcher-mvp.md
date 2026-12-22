@@ -1,6 +1,42 @@
 # Launcher (phase 3, with the movie data from phase 4)
 
-Status: **round 8: fixes from the owner's TV test** (top 50 by IMDb per genre, movies and series apart, year filter, five countries, Refresh on Home), not yet built into an APK here or tried on the TV. "Set as home" doesn't take on Google TV; the Home button helper and the safe path are below.
+Status: **round 9** (Refresh icon, editable apps row, Play Store tile, By year, language filter, VPN line, microphone, Continue watching, audio from every country on Details), not yet built into an APK here or tried on the TV. "Set as home" doesn't take on Google TV; the Home button helper and the safe path are below.
+
+## What changed in round 9
+
+**Home**
+- **Refresh** is now an icon beside Tonight's pick's title (its name shows on focus). Down from Refresh, Watch on or Details goes to the first pick in Picks for you, not past it to Your apps.
+- **Your apps row:** after your apps come three tiles: **All apps** (opens the Apps page), **Google Play Store** (its own icon from the TV; if it doesn't open, the row says so) and **Edit**. Edit lets you show or hide apps with OK and move a shown app with the arrows under it. Saved on the TV; until you edit, the row shows the same apps as before. An app you uninstall drops out; a new app stays in All apps until you add it. The Play Store tile is also first on the Apps page.
+- **VPN line** on the right side, above the countries: "VPN on, India" with a flag, "VPN on", or "VPN off". It's checked when the network changes and each time Home comes back to the front. It shows any VPN app (Android doesn't say which). If TV Makeover is left out of the VPN in Surfshark's Bypasser, it shows "VPN off". The country is **off to start**: Settings → "VPN country on Home" turns it on, and then TV Makeover asks **country.is** (free, no key or account, https; it sees only the TV's internet address) each time the VPN connects or changes server. With a country, that country moves first in where to watch, if it's one of the five.
+- **Continue watching** (in the lower part of Home, after Your apps): Android's Watch Next list, newest first, from apps that share it with Android TV. OK opens the title in its app. Off until you allow it from the Mac (below). Apps that don't share their list can't show; tv-lead read that Netflix stopped sharing with Google TV (not checked here), and YouTube isn't confirmed. Nothing leaves the TV.
+
+**Search**
+- The big search bar can be reached and pressed from every tab; pressing it goes to By name and the keyboard.
+- **Microphone** beside the bar: Google's speech input listens and types the words into the search box. TV Makeover doesn't record audio itself, so it needs no microphone permission. Hidden if no speech app answers. Untested on the TV.
+- Tabs: **By name**, **By genre**, **By year**. By genre is always **All time** and has **All genres** at the top of its list. By year lists the last 12 months and each year, newest first, across all genres.
+- **Language** pill beside Movies / Series, in By genre and By year: All languages, English, Telugu, Hindi, Malayalam, Tamil, Kannada, Spanish. For now it means the **original language** (TMDB has no dub data); see "Telugu audio" below.
+- **IMDb vote minimums by language** (all time / a single year / this year and last year): All languages and English 10,000 / 1,000 / 250; Hindi and Spanish 5,000 / 500 / 150; Telugu, Tamil and Malayalam 2,500 / 250 / 100; Kannada 1,000 / 100 / 50. A short list says the minimum on screen.
+
+**Details**
+- **Audio from every country and service**, not just one: "Telugu audio: Prime Video (India), JioHotstar (India)", then all audio languages, then subtitles. Before, Details read only the first service in the TV's own country, which is why Aavesham showed only "Malayalam" on Prime Video. Settings → **My language** (Telugu to start) sets which language comes first. `adb logcat -s TVMakeover` prints every country, service and audio track the Streaming Availability API returned for a title.
+
+**Telugu audio in lists (not built yet).** Showing every title with Telugu audio in the language filter needs a saved index from the Streaming Availability API's search (20 titles a page, India's catalogs, with each title's audio tracks). It isn't built in this round; see the round 9 report for the plan and the lookups it would use.
+
+### Your steps for round 9 (from the Mac, after your yes)
+
+```sh
+git stash push --include-untracked -- scripts   # only if git status shows changes in scripts/
+git pull
+./gradlew assembleRelease                         # with JDK 21, as in "3. Build"
+adb connect <TV-IP>:5555
+adb install -r app/build/outputs/apk/release/app-release.apk
+adb shell cmd appops set com.sampraneeth.tvmakeover APP_AUTO_START allow
+# Then on the TV: Accessibility, TV Makeover Home button off and on again.
+# Optional, for Continue watching:
+adb shell pm grant com.sampraneeth.tvmakeover android.permission.READ_TV_LISTINGS
+```
+
+Optional on the TV: Settings → "VPN country on Home" on (sends the TV's internet address to country.is when the VPN connects). To undo Continue watching: `adb shell pm revoke com.sampraneeth.tvmakeover android.permission.READ_TV_LISTINGS`.
 
 ## What changed in round 8: fixes from the TV test
 
@@ -200,7 +236,7 @@ This only touches the `scripts/` folder. Your `local.properties` (the keys) is g
 
 ```sh
 git pull
-./gradlew assembleRelease
+./gradlew assembleRelease                         # with JDK 21, as in "3. Build"
 ```
 
 The APK is `app/build/outputs/apk/release/app-release.apk`. To run the tests of the launcher's rules:

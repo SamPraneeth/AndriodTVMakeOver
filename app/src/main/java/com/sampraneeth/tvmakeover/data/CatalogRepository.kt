@@ -294,8 +294,12 @@ class CatalogRepository private constructor(private val context: Context) {
                 markFailed("links:$key")
                 return@withContext saved?.let { StreamJson.parse(it.second) }.orEmpty()
             }
-            // Keep only what the launcher shows: the three countries and this TV's.
+            // Keep only what the launcher shows: the five countries and this TV's.
             val kept = parsed.filterKeys { it in keepRegions }
+            // What the API said, per country and service (no key in it), to check dub data on the TV.
+            runCatching {
+                android.util.Log.i(LOG_TAG, "audio ${title.key} ${title.name}: " + kept.entries.joinToString("; ") { (c, ls) -> c + " " + ls.joinToString(", ") { "${it.serviceName}=" + it.audios.joinToString("/") } })
+            }
             writeAtomic(file, "${now()}\n" + StreamJson.encode(kept))
             linkMemory[key] = kept
             kept
@@ -326,12 +330,15 @@ class CatalogRepository private constructor(private val context: Context) {
         genre: GenreEntry,
         kind: ListKind,
         choice: YearChoice,
+        language: String? = null,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): GenreList = withContext(Dispatchers.IO) {
         val source = TopList.source(genre, kind.kind)
         val today = java.time.LocalDate.now()
         if (!hasKeys) {
-            val samples = SampleMovies.all.filter { t -> t.kind == kind.kind && t.genres.any { it.equals(genre.name, true) } }
+            val samples = SampleMovies.all.filter { t ->
+                t.kind == kind.kind && (genre == GenreBrowse.ALL || t.genres.any { it.equals(genre.name, true) }) && (language == null || t.language == language)
+            }
             return@withContext GenreList(GenreBrowse.sort(samples), false, source)
         }
         if (source == null) return@withContext GenreList(emptyList(), false, null)
@@ -340,14 +347,14 @@ class CatalogRepository private constructor(private val context: Context) {
             YearChoice.Last12 -> "recent"
             is YearChoice.Year -> choice.year.toString()
         }
-        val file = File(dir, "genre-" + genre.name.lowercase(Locale.US).filter { it.isLetterOrDigit() } + "-${kind.name.lowercase(Locale.US)}-$choiceKey.json")
+        val file = File(dir, "genre-" + genre.name.lowercase(Locale.US).filter { it.isLetterOrDigit() } + "-${kind.name.lowercase(Locale.US)}-$choiceKey-${language ?: "any"}.json")
         val ttl = when (choice) {
             YearChoice.Last12 -> GENRE_MS
             is YearChoice.Year -> if (choice.year >= today.year) DAY_MS else WEEK_MS
             YearChoice.AllTime -> WEEK_MS
         }
         val saved = readTimed(file)?.takeIf { it.second.isNotEmpty() && CacheRule.fresh(it.first, now(), ttl) }?.second
-        val candidates = saved ?: fetchCandidates(source, kind.kind, choice, today).also { if (it.isNotEmpty()) writeTimed(file, it) }
+        val candidates = saved ?: fetchCandidates(source, kind.kind, choice, today, language).also { if (it.isNotEmpty()) writeTimed(file, it) }
         coroutineScope {
             val done = java.util.concurrent.atomic.AtomicInteger(0)
             onProgress(0, candidates.size)
@@ -355,17 +362,20 @@ class CatalogRepository private constructor(private val context: Context) {
                 async { enrich(t).also { onProgress(done.incrementAndGet(), candidates.size) } }
             }.awaitAll()
             val outcomes = enriched.groupingBy { if (it.scores?.imdb != null) ScoreOutcome.Scored else missFor(it.key)?.outcome ?: ScoreOutcome.LookupFailed }.eachCount()
-            runCatching { android.util.Log.i(LOG_TAG, "genre ${genre.name} ${kind.name} $choiceKey: ${enriched.size} candidates, $outcomes") }
-            val shown = TopList.select(enriched, choice, today.year, source)
+            runCatching { android.util.Log.i(LOG_TAG, "genre ${genre.name} ${kind.name} $choiceKey ${language ?: "any"}: ${enriched.size} candidates, $outcomes") }
+            val shown = TopList.select(enriched, choice, today.year, source, language)
             GenreList(shown, limitHit = (outcomes[ScoreOutcome.DailyLimit] ?: 0) > 0, source = source)
         }
     }
 
-    private suspend fun fetchCandidates(source: GenreSource, kind: Kind, choice: YearChoice, today: java.time.LocalDate): List<Title> = coroutineScope {
+    private suspend fun fetchCandidates(source: GenreSource, kind: Kind, choice: YearChoice, today: java.time.LocalDate, language: String?): List<Title> = coroutineScope {
         fun get(url: String) = Http.text(url)?.let { TmdbJson.results(it, kind) }.orEmpty().filter { it.kind == kind }
         if (choice == YearChoice.Last12) {
             val (from, to) = GenreBrowse.window(today)
             val more = if (source.borrowed) 2 else 1
+            if (language != null) {
+                return@coroutineScope get(urls.discoverRecent(kind, source.tmdbIds, language, from, to)).take(20 * more)
+            }
             val perLanguage = CatalogUrls.languages.associateWith { lang ->
                 async { get(urls.discoverRecent(kind, source.tmdbIds, lang, from, to)).take(6 * more) }
             }.mapValues { it.value.await() }
@@ -373,7 +383,7 @@ class CatalogRepository private constructor(private val context: Context) {
             GenreBrowse.mix(perLanguage, anyLanguage, perLanguageMax = 6 * more, anyMax = 10 * more)
         } else {
             val year = (choice as? YearChoice.Year)?.year
-            TopList.plan(choice, kind, source.borrowed).map { q ->
+            TopList.plan(choice, kind, source.borrowed, language).map { q ->
                 async { get(urls.discoverTop(kind, source.tmdbIds, q.language, year, q.minTmdbVotes, q.page, today.toString())).take(q.take) }
             }.awaitAll().flatten().distinctBy { it.key }
         }
