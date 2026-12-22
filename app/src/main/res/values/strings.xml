@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">TV Makeover</string>
+    <string name="home_helper_name">TV Makeover Home button</string>
+    <string name="home_helper_description">Opens TV Makeover when Google TV\'s home screen opens, so the Home button goes to TV Makeover. It only sees when Google TV\'s home or setup screen opens, and reads nothing on screen. Turn it off here to go back to Google TV\'s home screen.</string>
 </resources>

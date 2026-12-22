@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import com.sampraneeth.tvmakeover.data.AppRepository
 import com.sampraneeth.tvmakeover.data.CatalogRepository
+import com.sampraneeth.tvmakeover.system.CrashLog
 import com.sampraneeth.tvmakeover.ui.LauncherRoot
 
 /**
@@ -38,6 +39,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLog.install(this)
         repo.ensureLoaded()
         registerPackageChanges()
         setContent { LauncherRoot(repo, catalog, resumed, freshStart.intValue, homePressed.intValue) }

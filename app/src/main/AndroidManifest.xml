@@ -17,6 +17,11 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Google TV's home screens, for the Home button helper. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
         <!-- TV inputs: lets the TV's input services' names (HDMI 1, ...) load. -->
         <intent>
             <action android:name="android.media.tv.TvInputService" />
@@ -70,5 +75,20 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- The Home button helper: off until the owner turns it on in the TV's
+             Accessibility settings. Only the system can bind it. -->
+        <service
+            android:name=".system.HomeButtonService"
+            android:exported="true"
+            android:label="@string/home_helper_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/home_button_service" />
+        </service>
     </application>
 </manifest>

@@ -46,6 +46,8 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.sampraneeth.tvmakeover.core.MacCommands
 import com.sampraneeth.tvmakeover.core.Memory
+import com.sampraneeth.tvmakeover.system.CrashLog
+import com.sampraneeth.tvmakeover.system.HomeButtonService
 import com.sampraneeth.tvmakeover.system.SystemActions
 import kotlinx.coroutines.delay
 
@@ -56,7 +58,7 @@ fun SettingsScreen(solidPanels: Boolean, hasKeys: Boolean, onSolidPanels: (Boole
         Modifier.fillMaxSize().padding(start = Tokens.ContentStart, end = Tokens.ContentEnd, top = Tokens.ContentTop, bottom = Tokens.ContentBottom),
         horizontalArrangement = Arrangement.spacedBy(Tokens.TileGap),
     ) {
-        Column(Modifier.weight(1f).fillMaxHeight()) {
+        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
             PageTitle("Settings", "Smooth, light and easy to undo.")
             Gap(16.dp)
             SectionTitle("Android settings")
@@ -72,8 +74,9 @@ fun SettingsScreen(solidPanels: Boolean, hasKeys: Boolean, onSolidPanels: (Boole
                 }
             }
             Gap(16.dp)
-            Column(Modifier.fillMaxWidth().glass(18.dp).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth().glass(18.dp).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 T("Home screen", 16.sp, weight = FontWeight.Bold)
+                HomeButtonRow()
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -104,14 +107,53 @@ fun SettingsScreen(solidPanels: Boolean, hasKeys: Boolean, onSolidPanels: (Boole
     }
 }
 
+/**
+ * The Home button helper's state. Turning it on happens in the TV's own
+ * Accessibility settings (the owner's step); here it can be paused.
+ */
+@Composable
+private fun HomeButtonRow() {
+    val context = LocalContext.current
+    val resumed by LocalResumed.current
+    val enabledOnTv = remember(resumed) { HomeButtonService.isEnabledOnTv(context) }
+    var on by remember { mutableStateOf(HomeButtonService.isTurnedOn(context)) }
+    if (!enabledOnTv) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            T("Home button: goes to Google TV", 15.sp, weight = FontWeight.SemiBold)
+            T("To send it here, turn on TV Makeover Home button in the TV's Accessibility settings.", 13.sp, color = Tokens.TextSecondary, maxLines = 2)
+            PillButton("Open Accessibility", Glyph.LinkOut) { HomeButtonService.openAccessibilitySettings(context) }
+        }
+    } else {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .tvFocus(12.dp, lift = LIFT_ROW) {
+                    on = !on
+                    HomeButtonService.setTurnedOn(context, on)
+                }
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                T("Home button opens TV Makeover", 15.sp, weight = FontWeight.SemiBold)
+                T(if (on) "On. Google TV's home flashes for a moment first." else "Paused: Home goes to Google TV.", 13.sp, color = Tokens.TextSecondary)
+            }
+            Toggle(on = on)
+        }
+    }
+}
+
 /** Where the movie data comes from, as TMDB's terms ask, and whether the keys are in. */
 @Composable
 private fun AboutData(hasKeys: Boolean) {
     val density = LocalDensity.current
-    val screenDp = LocalContext.current.resources.configuration.screenWidthDp
+    val context = LocalContext.current
+    val screenDp = context.resources.configuration.screenWidthDp
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         T(if (hasKeys) "Movie data: on (TMDB and OMDb keys added)" else "Movie data: sample titles (no TMDB and OMDb keys yet)", 13.sp, weight = FontWeight.SemiBold, maxLines = 2)
         T("This product uses the TMDB API but is not endorsed or certified by TMDB. Scores from OMDb. Where to watch: JustWatch data, via TMDB.", 12.sp, color = Tokens.TextSecondary, maxLines = 3)
+        val crash = remember { CrashLog.last(context) }
+        if (crash != null) T("Last crash: " + crash.lines().take(2).joinToString(", "), 12.sp, color = Tokens.Amber, maxLines = 2)
         T("Screen: $screenDp dp wide, drawn at ${"%.2f".format(density.density)}x to fit.", 12.sp, color = Tokens.TextSecondary)
     }
 }

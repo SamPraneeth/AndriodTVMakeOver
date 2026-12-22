@@ -8,3 +8,6 @@ local.properties
 .idea/
 *.iml
 .DS_Store
+
+# Scan and log files stay on the Mac
+scan-output/

@@ -1,6 +1,6 @@
 # Launcher (phase 3, with the movie data from phase 4)
 
-Status: **round 2 written, not yet built into an APK here or tried on the TV.** Round 1 (commit 85d5813) was installed on the TV by the owner. Nothing in this round has been run on the TV or the Mac.
+Status: **round 3: the Home button helper for Google TV**, not yet built into an APK here or tried on the TV. Round 2 (commit 41e8d6d) was installed by the owner; "set as home" didn't take on Google TV, and the reason and the safe path are below. Nothing in this round has been run on the TV or the Mac.
 
 ## What changed in round 2
 
@@ -67,7 +67,20 @@ omdb.apiKey=YOUR_OMDB_KEY
 
 ### 3. Build
 
-Android Studio (from round 1) is all you need. In the project folder:
+The build needs **Java 21**. Android Studio's own Java (version 25) is too new for this project's Gradle 8.11.1 and the build fails with it. Once:
+
+```sh
+brew install openjdk@21
+```
+
+Then, in each Terminal window you build from:
+
+```sh
+export JAVA_HOME="$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home"
+java -version    # should say 21
+```
+
+In the project folder:
 
 ```sh
 git checkout launcher-mvp
@@ -90,36 +103,76 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 `-r` replaces round 1 and keeps its settings.
 
-## Make it the TV's home screen (your step, after your yes)
+## Make it the TV's home screen (your steps, after your yes)
 
-The build plan says Google's home screen is turned off only after the launcher works and a second rollback test passes. The rollback script is on branch `phase-1` (`git checkout phase-1 -- scripts` copies it into this branch's folder, or run it from a `phase-1` checkout).
+### Why "set as home" didn't work on Google TV
 
-**a. Second rollback test.** First see what it would do (changes nothing), then run it:
+Google TV keeps the Home button for its own apps. Its home screen (`launcherx`) and its setup app (`setupwraith`, which has a "recovery" home screen) are system apps that answer Home with a higher priority than any installed app is allowed to have. When the top answer has a higher priority, Android uses it and ignores the home screen you picked. So:
+
+- `cmd package set-home-activity` says Success, but Home still opens Google TV.
+- Turning off `launcherx` only uncovers `setupwraith`'s recovery screen, which also outranks TV Makeover.
+- Turning off `setupwraith` too can leave a blank screen after a restart. **Don't turn off `setupwraith`.** `rollback.sh --home` now turns it back on.
+
+The way launchers do it on Google TV is a small **Home button helper**: an accessibility service that opens the launcher whenever Google TV's home screen opens. TV Makeover now has one. Google TV's apps stay on, so nothing is disabled and undoing it is one switch.
+
+The helper only sees when Google TV's home or setup screen opens (it's limited to those two apps), and it reads nothing on screen. Google TV's home shows for a moment before TV Makeover opens.
+
+### Safe path, one step at a time
+
+Keep wireless debugging on the whole time, and keep the Mac on the same Wi-Fi.
+
+1. **Rollback first.** From this folder (the scripts are now on this branch too):
+
+   ```sh
+   ./scripts/rollback.sh --home <TV-IP>            # shows what it would do
+   ./scripts/rollback.sh --apply --home <TV-IP>    # Google TV home back to normal
+   ```
+
+   This turns Google TV's setup and home apps back on, makes Google TV the home screen, and turns off TV Makeover's helper if it was on.
+
+2. **Install this build** (see "Install" above).
+
+3. **Turn on the helper** on the TV: Settings → System → Accessibility → **TV Makeover Home button** → On. Android shows a notice about what accessibility services can do; accepting it is your choice. (TV Makeover's Settings page has an "Open Accessibility" button that goes there.)
+
+4. **Test without restarting.** Open Netflix or YouTube, then press Home. TV Makeover should open after a short flash of Google TV. Try it three or four times, from different apps.
+
+5. **Only then, one restart.** Unplug the TV for 10 seconds or restart it. After it starts, Google TV's home shows briefly, then TV Makeover.
+
+6. **If anything looks wrong at any step:** run `./scripts/rollback.sh --apply --home <TV-IP>`. Or on the TV, turn the helper off in Accessibility, or pause it in TV Makeover → Settings → Home screen.
+
+Don't run `pm disable-user` on `setupwraith` or `launcherx` for this. Neither is needed.
+
+### Record what happens (logcat)
+
+If Home or a restart doesn't behave, this records the TV's log on the Mac. It changes nothing on the TV.
+
+While pressing Home:
 
 ```sh
-./scripts/rollback.sh --home <TV-IP>
-./scripts/rollback.sh --apply --home <TV-IP>
+./scripts/home-logcat.sh live <TV-IP>
 ```
 
-The TV should go to Google TV's home screen as normal.
+Press Home a few times, then Ctrl+C.
 
-**b. Choose TV Makeover as home:**
+After a restart (run it as soon as the TV is back on; it reconnects by itself for up to 3 minutes):
 
 ```sh
-adb shell cmd package set-home-activity com.sampraneeth.tvmakeover/.MainActivity
-adb shell input keyevent KEYCODE_HOME
+./scripts/home-logcat.sh boot <TV-IP>
 ```
 
-If Home now opens TV Makeover, you're done.
+Both save two files in `scan-output/` in this folder (git ignores it): the full log, and a short `-filtered.txt` copy with only the lines about home screens, TV Makeover, Google TV's home and setup apps, and crashes. Send the filtered copy, after a look, because logs can name apps and accounts.
 
-**c. Only if Home still opens Google TV.** Google TV often keeps the Home button for itself. Then turn off Google TV's home app (this is the "Google's home screen is turned off" step from the build plan):
+Without the script, the same thing by hand:
 
 ```sh
-adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
-adb shell input keyevent KEYCODE_HOME
+adb connect <TV-IP>:5555
+adb logcat -c
+adb logcat -v threadtime -b main,system,crash,events > ~/Desktop/tv-home-log.txt
+# press Home a few times, then Ctrl+C
+grep -E -i "tvmakeover|AndroidRuntime|FATAL|am_crash|ActivityTaskManager|setupwraith|FallbackHome|launcherx" ~/Desktop/tv-home-log.txt > ~/Desktop/tv-home-log-filtered.txt
 ```
 
-If a Google setup screen or a blank screen shows instead, run the rollback below.
+TV Makeover also keeps its last crash, if any, at the bottom of its Settings page.
 
 ## Go back to Google TV's home screen
 
@@ -129,7 +182,7 @@ Any time, from the Mac:
 ./scripts/rollback.sh --apply --home <TV-IP>
 ```
 
-It turns Google TV's home app back on, makes it the home screen and presses Home. Settings → "Go back to Google TV home" on the TV shows the same command and a QR code of it.
+It turns Google TV's setup and home apps back on, turns TV Makeover's helper off (other accessibility services are kept), makes Google TV the home screen and presses Home. Settings → "Go back to Google TV home" on the TV shows the same command and a QR code of it.
 
 ## What to check on the TV
 
@@ -140,12 +193,13 @@ It turns Google TV's home app back on, makes it the home screen and presses Home
 - [ ] Search finds a movie and a series, and the IMDb QR code opens the right page on your phone.
 - [ ] The background changes between restarts.
 - [ ] Back never closes the launcher; from Details it returns to where you were.
+- [ ] With the helper on: Home from any app opens TV Makeover, and after one restart the TV ends on TV Makeover.
 - [ ] HDMI switching from Home → Inputs, and the Picture and Sound shortcuts.
 - [ ] Speed: Home ready within 2 seconds (the very first start fetches titles and can take longer), apps open within 1 second, no lag moving focus. If the glass stutters, turn Glass panels off in Settings.
 
 ## Remove it
 
-Run the rollback first if it's the home screen, then:
+Run the rollback first (it turns the helper off), then:
 
 ```sh
 adb uninstall com.sampraneeth.tvmakeover
