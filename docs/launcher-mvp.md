@@ -38,6 +38,17 @@ How the list fills:
 
 **Check on the TV.** Open Aavesham and K.G.F: Chapter 2 in Details, then run `adb logcat -s TVMakeover`. A line starting `audio movie:` lists each entry on its own, like `US prime[subscription] audios=Malayalam ...`. If Prime Video shows only one entry with no Telugu, the API doesn't have the Telugu versions, and the audio list will miss titles like these.
 
+**IMDb scores from IMDb's own file.** IMDb scores and vote counts everywhere (Home, Details, By genre, By year, Search) now come from IMDb's daily ratings file, `title.ratings.tsv.gz` on datasets.imdbws.com, for personal, non-commercial use. OMDb stays for Rotten Tomatoes, Metacritic, IMDb's genres and finding titles by name.
+
+- A minute after the launcher comes up, if the TV's copy is over a day old, it downloads the file in the background (never at startup or on the screen's thread). After a failed try it waits 6 hours.
+- The file is read as it downloads and turned into a small sorted copy on the TV (8 bytes a title, in the app's own files). Titles with fewer than 20 votes are left out to save space; every list needs at least 50, and such a title falls back to OMDb's score on Details.
+- The new copy replaces the old one only when it's complete and looks right (same header, ids in order, at least 300,000 rows). Otherwise, or if the TV has under 64 MB free, the old copy stays.
+- The file's score always wins over a score saved earlier from OMDb. Lists re-sort once a new copy is in.
+- Before the first download, scores come from OMDb as before.
+- Settings shows when it last updated, how many titles, the space used, the download size and time, and IMDb's credit line: "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
+- The real file size, download time and space used haven't been measured; the TV shows them in Settings and in `adb logcat -s TVMakeover` (a line starting `imdb file:`).
+- The file is never part of the repo.
+
 ### Your steps for round 9 (from the Mac, after your yes)
 
 ```sh

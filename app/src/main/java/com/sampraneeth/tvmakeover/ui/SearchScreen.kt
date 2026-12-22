@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -153,11 +154,13 @@ fun SearchScreen(state: SearchState, repo: CatalogRepository, focusKeys: Boolean
         val top = coroutineScope { found.take(6).map { async { repo.enrich(it) } }.awaitAll() }
         state.results = top + found.drop(6)
     }
-    LaunchedEffect(state.mode, state.genre, state.listKind, state.yearPick, state.language) {
+    // A new copy of IMDb's file re-sorts the list with its scores.
+    val imdbVersion by repo.imdbVersion.collectAsState()
+    LaunchedEffect(state.mode, state.genre, state.listKind, state.yearPick, state.language, imdbVersion) {
         if (state.mode == SearchMode.Name) return@LaunchedEffect
         // By year: every genre. By genre: the chosen genre, all time.
         val g = if (state.mode == SearchMode.Year) GenreBrowse.ALL else state.genre ?: return@LaunchedEffect
-        val id = "${g.name}|${state.listKind}|${state.year.label}|${state.language.code}"
+        val id = "${g.name}|${state.listKind}|${state.year.label}|${state.language.code}|$imdbVersion"
         if (state.genreFor == id && !state.genreLoading) return@LaunchedEffect
         state.genreTitles = emptyList()
         state.genreDone = 0
