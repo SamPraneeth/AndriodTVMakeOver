@@ -12,6 +12,8 @@
 #   --home                  Make Google TV's home screen the home launcher again:
 #                           turns Google TV setup (setupwraith) and home (launcherx)
 #                           back on, turns off TV Makeover's Home button helper,
+#                           puts TV Makeover's auto-start permission back to the
+#                           TV's default (if it was changed for the helper),
 #                           sets Google TV as home and presses Home.
 #   --home-component C      Use this launcher component (package/activity) for --home,
 #                           for example the "Current home launcher" line of a scan file.
@@ -35,6 +37,7 @@ GOOGLE_SETUP_PKG="com.google.android.tungsten.setupwraith"
 # so Home goes to Google TV again. Other accessibility services are left as they are.
 HELPER="com.sampraneeth.tvmakeover/com.sampraneeth.tvmakeover.system.HomeButtonService"
 HELPER_SHORT="com.sampraneeth.tvmakeover/.system.HomeButtonService"
+TV_MAKEOVER_PKG="com.sampraneeth.tvmakeover"
 
 usage() {
   sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//' >&2
@@ -231,11 +234,30 @@ helper_off() {
   fi
 }
 
+# Some TVs (TCL) stop the helper from starting unless TV Makeover may auto start
+# (app op APP_AUTO_START). If it was set to allow for the helper, put it back to
+# the TV's default. TVs without that setting are left alone.
+auto_start_default() {
+  echo "TV Makeover auto start (TCL)"
+  if [ "$CONNECTED" -ne 1 ]; then
+    echo "  (if it was changed: adb shell cmd appops set $TV_MAKEOVER_PKG APP_AUTO_START default)"
+    return
+  fi
+  current="$(tv cmd appops get "$TV_MAKEOVER_PKG" APP_AUTO_START 2>&1)"
+  case "$current" in
+    *"APP_AUTO_START: allow"*) step cmd appops set "$TV_MAKEOVER_PKG" APP_AUTO_START default ;;
+    *APP_AUTO_START*) echo "  (already the TV's default)" ;;
+    *) echo "  (this TV doesn't have that setting, or TV Makeover isn't installed)" ;;
+  esac
+}
+
 if [ "$HOME_RESTORE" -eq 1 ]; then
   echo "Google TV setup"
   restore_pkg "$GOOGLE_SETUP_PKG"
   echo
   helper_off
+  echo
+  auto_start_default
   echo
   echo "Google TV home screen"
   restore_pkg "$GOOGLE_HOME_PKG"

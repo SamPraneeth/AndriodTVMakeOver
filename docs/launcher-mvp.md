@@ -214,9 +214,11 @@ The APK is `app/build/outputs/apk/release/app-release.apk`. To run the tests of 
 ```sh
 adb connect <TV-IP>:5555
 adb install -r app/build/outputs/apk/release/app-release.apk
+# TCL TVs: let TV Makeover start its Home button helper on its own (see "If Home doesn't open TV Makeover")
+adb shell cmd appops set com.sampraneeth.tvmakeover APP_AUTO_START allow
 ```
 
-`-r` replaces round 1 and keeps its settings.
+`-r` replaces round 1 and keeps its settings. Run the `appops` line after every install or update: it may go back to the TV's default after an update or a restart (not known yet). On a TV without that setting, the line just prints an error and changes nothing. If the helper was already on, turn it off and on again in Accessibility after this line.
 
 ## Make it the TV's home screen (your steps, after your yes)
 
@@ -249,7 +251,7 @@ Keep **USB debugging** on the whole time (on this TV that's the Developer option
 
 2. **Install this build** (see "Install" above).
 
-3. **Turn on the helper** on the TV: Settings → System → Accessibility → **TV Makeover Home button** → On. Android shows a notice about what accessibility services can do; accepting it is your choice. (TV Makeover's Settings page has an "Open Accessibility" button that goes there.)
+3. **Turn on the helper** on the TV: Settings → System → Accessibility → **TV Makeover Home button** → On. Android shows a notice about what accessibility services can do; accepting it is your choice. (TV Makeover's Settings page has an "Open Accessibility" button that goes there.) Then check TV Makeover's Settings page: it should say **Helper running: yes**. If it says no, run the `appops` line from "Install" and turn the helper off and on again.
 
 4. **Test without restarting.** Open Netflix or YouTube, then press Home. TV Makeover should open after a short flash of Google TV. Try it three or four times, from different apps.
 
@@ -260,6 +262,14 @@ Keep **USB debugging** on the whole time (on this TV that's the Developer option
 Don't run `pm disable-user` on `setupwraith` or `launcherx` for this. Neither is needed.
 
 ### If Home doesn't open TV Makeover
+
+**Found on the owner's TCL TV (55S551G, Android 12):** Accessibility showed the helper on, but TV Makeover's Settings said "Helper running: no". The TV keeps an app permission called auto start (app op `APP_AUTO_START`), set to `ignore` for TV Makeover, and it refused to start the helper. TCL's Safety Guard app on this TV has no Auto Launch tab to change it, so it's done from the Mac:
+
+```bash
+adb shell cmd appops set com.sampraneeth.tvmakeover APP_AUTO_START allow
+```
+
+Then turn the helper off and on in Accessibility. To undo it: the same line with `default` in place of `allow` (`rollback.sh --home` does this too). It's not yet known whether the TV keeps `allow` after a restart or an app update, so run the line again after each install, and if Settings ever says "Helper running: no" again. TV Makeover's Settings page says this too when the helper is on but not running.
 
 TV Makeover's Settings page now shows the helper's live state under the Home button row: whether it's turned on in Accessibility, whether it's running, how many Google home screens it watches, whether it's paused, whether it's standing down after a crash (and until when), the last Google TV screen it saw and its last decision (for example "Google home seen, opening TV Makeover" or "not opening: TV Makeover crashed at 16:50:02, standing down until 16:55:02"). A photo of that page usually says why.
 
@@ -311,7 +321,7 @@ Any time, from the Mac:
 ./scripts/rollback.sh --apply --home <TV-IP>
 ```
 
-It turns Google TV's setup and home apps back on, turns TV Makeover's helper off (other accessibility services are kept), makes Google TV the home screen and presses Home. Settings → "Go back to Google TV home" on the TV shows the same command and a QR code of it.
+It turns Google TV's setup and home apps back on, turns TV Makeover's helper off (other accessibility services are kept), puts TV Makeover's auto start back to the TV's default if it was set to allow, makes Google TV the home screen and presses Home. Settings → "Go back to Google TV home" on the TV shows the same command and a QR code of it.
 
 ## What to check on the TV
 
