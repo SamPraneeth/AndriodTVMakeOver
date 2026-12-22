@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import com.sampraneeth.tvmakeover.system.WatchNextReader
+import com.sampraneeth.tvmakeover.system.VpnWatcher
+import com.sampraneeth.tvmakeover.core.WatchNextItem
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -117,6 +120,14 @@ private fun Launcher(repo: AppRepository, catalog: CatalogRepository, resumed: S
         value = catalog.homePicks(exclude = if (refreshes > 0) showing else emptySet())
     }
     val trending by produceState<List<Title>>(emptyList(), freshStart) { value = catalog.trending() }
+    // VPN line and Continue watching: looked at again each time the launcher comes to the front.
+    val appContext = LocalContext.current.applicationContext
+    val isResumed = resumed.value
+    LaunchedEffect(isResumed) { if (isResumed) VpnWatcher.start(appContext) }
+    val vpn by VpnWatcher.state.collectAsState()
+    val watchNext by produceState(emptyList<WatchNextItem>(), isResumed, freshStart) {
+        if (isResumed) value = withContext(Dispatchers.IO) { WatchNextReader.load(appContext) }
+    }
 
     var page by remember { mutableStateOf(Page.Home) }
     var nav by remember { mutableStateOf(NavItem.Home) }
@@ -238,6 +249,13 @@ private fun Launcher(repo: AppRepository, catalog: CatalogRepository, resumed: S
                     onLowerFocused = { homeLower = it },
                     onOpen = ::open,
                     onRefresh = { refreshes++ },
+                    onAllApps = {
+                        nav = NavItem.Apps
+                        details = null
+                        page = Page.Apps
+                    },
+                    vpn = vpn,
+                    watchNext = watchNext,
                 )
                 Page.Search -> SearchScreen(
                     state = search,

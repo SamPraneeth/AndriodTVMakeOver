@@ -44,6 +44,9 @@ import com.sampraneeth.tvmakeover.core.Place
 import com.sampraneeth.tvmakeover.core.Providers
 import com.sampraneeth.tvmakeover.core.Ratings
 import com.sampraneeth.tvmakeover.core.Title
+import com.sampraneeth.tvmakeover.system.MyLanguage
+import com.sampraneeth.tvmakeover.core.VpnCountry
+import com.sampraneeth.tvmakeover.core.Regions
 import com.sampraneeth.tvmakeover.data.CatalogRepository
 
 /** A movie or series: scores, plot, where to watch in India, the US and the UK, and the IMDb page as a QR code. */
@@ -81,10 +84,15 @@ fun DetailsScreen(start: Title, region: String, repo: CatalogRepository, onBack:
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 2.dp)) {
                         metaLine(title).forEach { T(it, 15.sp, color = Tokens.TextSecondary) }
                     }
-                    val langLink = (links[region] ?: links["US"] ?: links.values.firstOrNull()).orEmpty().firstOrNull { it.audios.isNotEmpty() || it.subtitles.isNotEmpty() }
-                    val langLine = langLink?.let { DeepLinks.languageLine(it) }
+                    // Audio from every country and service, the owner's language first with where it's offered.
+                    val myLanguage = remember { MyLanguage.get(context) }
+                    val audioLines = remember(links) {
+                        DeepLinks.audioLines(links, myLanguage, Regions.shown + region) { c -> VpnCountry.name(c) }
+                    }
+                    val langLine = audioLines.takeIf { it.isNotEmpty() }
                     if (langLine != null) {
-                        T(Languages.originalLine(title)?.let { "$it   ·   $langLine" } ?: langLine, 13.sp, color = Tokens.TextSecondary, maxLines = 2)
+                        Languages.originalLine(title)?.let { T(it, 13.sp, color = Tokens.TextSecondary) }
+                        langLine.forEach { T(it, 13.sp, color = if (it.startsWith(myLanguage)) Tokens.Text else Tokens.TextSecondary, maxLines = 2) }
                     } else {
                         LanguageLines(title)
                     }

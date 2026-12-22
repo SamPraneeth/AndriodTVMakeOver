@@ -1,6 +1,14 @@
 package com.sampraneeth.tvmakeover.ui
 
 import androidx.compose.foundation.focusGroup
+import com.sampraneeth.tvmakeover.system.WatchNextReader
+import com.sampraneeth.tvmakeover.system.VpnState
+import com.sampraneeth.tvmakeover.core.WatchNextItem
+import com.sampraneeth.tvmakeover.core.HomeApps
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -73,11 +81,31 @@ fun HomeScreen(
     onOpen: (Title) -> Unit,
     /** New Tonight's pick, row and background from the saved pool. */
     onRefresh: () -> Unit = {},
+    /** Opens the Apps page with every app. */
+    onAllApps: () -> Unit = {},
+    vpn: VpnState = VpnState(on = false, country = null),
+    /** Android's Watch Next list (empty until the owner allows it). */
+    watchNext: List<WatchNextItem> = emptyList(),
 ) {
     val context = LocalContext.current
     val openOffer = rememberOfferOpener()
     val hero = remember { FocusRequester() }
     val firstApp = remember { FocusRequester() }
+    val allAppsTile = remember { FocusRequester() }
+    val editDone = remember { FocusRequester() }
+    val editTile = remember { FocusRequester() }
+    val prefs = remember { context.getSharedPreferences("launcher", android.content.Context.MODE_PRIVATE) }
+    // Your apps row: which apps and in what order (saved on the TV once edited).
+    var savedApps by remember { mutableStateOf(HomeApps.decode(prefs.getString(KEY_HOME_APPS, null))) }
+    var editingApps by remember { mutableStateOf(false) }
+    var playNote by remember { mutableStateOf<String?>(null) }
+    val byPackage = remember(apps) { apps.associateBy { it.entry.packageName } }
+    val installed = remember(apps) { apps.map { it.entry.packageName } }
+    val homeApps = remember(apps, savedApps) { HomeApps.shown(installed, savedApps).mapNotNull { byPackage[it] } }
+    fun saveApps(list: List<String>) {
+        savedApps = list
+        prefs.edit().putString(KEY_HOME_APPS, HomeApps.encode(list)).apply()
+    }
     val firstInput = remember { FocusRequester() }
 
     val tonight = picks?.tonight
@@ -90,7 +118,14 @@ fun HomeScreen(
 
     // Focus links only ever point at something on screen: a link to an empty
     // row would crash on the remote press, so it falls back to normal movement.
-    val lowerEntry = lowerEntryOf(apps, inputs, trending.isNotEmpty(), firstApp, firstInput, firstTrending)
+    val lowerEntry = when {
+        editingApps -> editDone
+        homeApps.isNotEmpty() -> firstApp
+        apps.isNotEmpty() -> allAppsTile
+        else -> lowerEntryOf(apps, inputs, trending.isNotEmpty(), firstApp, firstInput, firstTrending)
+    }
+    // Down from the top (Refresh, Watch on, Details) goes to the first pick, not past it.
+    val downToPicks: FocusProperties.() -> Unit = { down = if (row.isNotEmpty()) firstPoster else lowerEntry }
     val upToPoster: FocusProperties.() -> Unit = { up = if (row.isNotEmpty()) firstPoster else FocusRequester.Default }
     val downToLower: FocusProperties.() -> Unit = { down = lowerEntry }
 
@@ -140,7 +175,11 @@ fun HomeScreen(
                     // The pick's own poster, beside its title.
                     Poster(tonight, Modifier.size(96.dp, 144.dp).clip(RoundedCornerShape(10.dp)))
                     Column(Modifier.weight(1f)) {
-                        T(tonight.name, 34.sp, weight = FontWeight.ExtraBold, modifier = Modifier.fillMaxWidth())
+                        // Refresh sits beside the title: a new pick, row and background.
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            T(tonight.name, 34.sp, weight = FontWeight.ExtraBold, modifier = Modifier.weight(1f, fill = false))
+                            IconPill(Glyph.Refresh, "Refresh", properties = downToPicks, onClick = onRefresh)
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             metaLine(tonight).forEach { T(it, 15.sp, color = Tokens.TextSecondary) }
                         }
@@ -163,13 +202,16 @@ fun HomeScreen(
                         ) {
                             if (offers.isNotEmpty()) T("Watch on", 15.sp, color = Tokens.TextSecondary)
                             offers.forEach { offer ->
-                                WatchChip(offer) { openOffer(tonight, offer, region) }
+                                WatchChip(offer, properties = downToPicks) { openOffer(tonight, offer, region) }
                             }
-                            PillButton("Details", null) { onOpen(tonight) }
+                            PillButton("Details", null, properties = downToPicks) { onOpen(tonight) }
                         }
                     }
                     // Home's right side: one line per country (flag, hyphen, logos).
-                    WhereToWatchList(tonight, Modifier.width(232.dp).padding(top = 4.dp))
+                    Column(Modifier.width(232.dp).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        VpnLine(vpn)
+                        WhereToWatchList(tonight, first = vpn.country.takeIf { vpn.on })
+                    }
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -178,8 +220,6 @@ fun HomeScreen(
                     SectionTitle("Picks for you", "New each start or Refresh. IMDb 7.5+, top rated first")
                     sourceNote(picks?.source)?.let { T(it, 12.sp, color = Tokens.Amber, maxLines = 1) }
                 }
-                PillButton("Refresh", null, properties = downToLower, onClick = onRefresh)
-                Spacer(Modifier.width(12.dp))
                 PillButton("Your apps, inputs and Trending", Glyph.ChevronDown, properties = downToLower) {
                     runCatching { lowerEntry.requestFocus() }
                 }
@@ -191,12 +231,13 @@ fun HomeScreen(
             }
         }
 
-        // One press down
+        // One press down (scrolls when Continue watching or editing makes it taller than the screen)
         Column(
             Modifier
                 .fillMaxSize()
                 .offset { IntOffset(0, ((1f - progress()) * screen).roundToInt()) }
                 .onFocusChanged { if (it.hasFocus) onLowerFocused(true) }
+                .verticalScroll(rememberScrollState())
                 .padding(start = Tokens.ContentStart, end = Tokens.ContentEnd, top = Tokens.ContentTop, bottom = Tokens.ContentBottom),
         ) {
             PageTitle("Home", "Your apps, inputs and what's trending")
@@ -206,15 +247,48 @@ fun HomeScreen(
                 Gap(8.dp)
                 T("Loading your apps", 14.sp, color = Tokens.TextSecondary)
                 Gap(8.dp)
+            } else if (editingApps) {
+                EditAppsRow(
+                    installed = installed,
+                    saved = savedApps,
+                    byPackage = byPackage,
+                    done = editDone,
+                    upTo = upToPoster,
+                    onChange = ::saveApps,
+                    onDone = {
+                        editingApps = false
+                        runCatching { editTile.requestFocus() }
+                    },
+                )
+                LaunchedEffect(Unit) {
+                    repeat(FOCUS_TRIES) {
+                        withFrameNanos { }
+                        runCatching { editDone.requestFocus() }
+                    }
+                }
             } else {
                 ScrollRow(spacing = Tokens.TileGap, vertical = 14.dp) {
-                    apps.take(HOME_APPS).forEachIndexed { i, app ->
+                    homeApps.forEachIndexed { i, app ->
                         AppTile(
                             app,
                             Modifier.size(116.dp, 72.dp),
                             focusRequester = if (i == 0) firstApp else null,
                             properties = upToPoster,
                         ) { SystemActions.launchApp(context, app.entry.packageName) }
+                    }
+                    IconTile(Glyph.Apps, "All apps", Modifier.size(116.dp, 72.dp), focusRequester = allAppsTile, properties = upToPoster, onClick = onAllApps)
+                    PlayStoreTile(byPackage[HomeApps.PLAY_STORE], Modifier.size(116.dp, 72.dp), properties = upToPoster) {
+                        playNote = if (SystemActions.launchApp(context, HomeApps.PLAY_STORE, quiet = true)) null else "The Play Store didn't open on this TV."
+                    }
+                    IconTile(Glyph.Edit, "Edit", Modifier.size(116.dp, 72.dp), focusRequester = editTile, properties = upToPoster) { editingApps = true }
+                }
+                playNote?.let { T(it, 12.sp, color = Tokens.Amber) }
+            }
+            if (watchNext.isNotEmpty()) {
+                SectionTitle("Continue watching", "From apps that share it with Android TV")
+                ScrollRow(spacing = Tokens.TileGap, vertical = 14.dp) {
+                    watchNext.forEach { item ->
+                        WatchNextCard(item, byPackage[item.packageName]?.entry?.label) { WatchNextReader.open(context, item) }
                     }
                 }
             }
@@ -260,7 +334,7 @@ private fun sourceNote(source: Source?): String? = when (source) {
     else -> null
 }
 
-private const val HOME_APPS = 12
+private const val KEY_HOME_APPS = "home_apps"
 private const val FOCUS_TRIES = 3
 
 /** Room for the focus lift and ring inside rows that clip. */

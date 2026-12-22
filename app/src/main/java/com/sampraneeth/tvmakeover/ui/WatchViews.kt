@@ -58,10 +58,15 @@ fun ProviderLogo(offer: WatchOffer, size: Dp = 22.dp) {
 
 /** "Watch on" chip: the service's logo and how it's offered (Included, Rent, ...). */
 @Composable
-fun WatchChip(offer: WatchOffer, focusRequester: FocusRequester? = null, onClick: () -> Unit) {
+fun WatchChip(
+    offer: WatchOffer,
+    focusRequester: FocusRequester? = null,
+    properties: (androidx.compose.ui.focus.FocusProperties.() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     Row(
         Modifier
-            .tvFocus(20.dp, focusRequester = focusRequester, onClick = onClick)
+            .tvFocus(20.dp, focusRequester = focusRequester, properties = properties, onClick = onClick)
             .glass(20.dp, light = true)
             .padding(start = 5.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -143,8 +148,8 @@ fun FlagDash(code: String) {
  * hyphen, then its service logos. Five countries fit.
  */
 @Composable
-fun WhereToWatchList(title: Title, modifier: Modifier = Modifier, perCountry: Int = 5) {
-    val rows = Regions.rows(title.offers)
+fun WhereToWatchList(title: Title, modifier: Modifier = Modifier, perCountry: Int = 5, first: String? = null) {
+    val rows = Regions.rows(title.offers, first)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         T("Where to watch", 13.sp, weight = FontWeight.SemiBold, color = Tokens.TextSecondary)
         if (rows.isEmpty()) {

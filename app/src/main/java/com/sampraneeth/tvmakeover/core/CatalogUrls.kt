@@ -30,7 +30,7 @@ class CatalogUrls(private val tmdbKey: String, private val omdbKey: String) {
         val path = if (kind == Kind.Movie) "movie" else "tv"
         val date = if (kind == Kind.Movie) "primary_release_date" else "first_air_date"
         val params = buildList {
-            add("with_genres" to genreIds.joinToString("|"))
+            if (genreIds.isNotEmpty()) add("with_genres" to genreIds.joinToString("|"))
             if (language != null) add("with_original_language" to language)
             add("$date.gte" to from)
             add("$date.lte" to to)
@@ -51,7 +51,7 @@ class CatalogUrls(private val tmdbKey: String, private val omdbKey: String) {
         val date = if (kind == Kind.Movie) "primary_release_date" else "first_air_date"
         val yearKey = if (kind == Kind.Movie) "primary_release_year" else "first_air_date_year"
         val params = buildList {
-            add("with_genres" to genreIds.joinToString("|"))
+            if (genreIds.isNotEmpty()) add("with_genres" to genreIds.joinToString("|"))
             if (language != null) add("with_original_language" to language)
             if (year != null) add(yearKey to year.toString())
             add("$date.lte" to today)

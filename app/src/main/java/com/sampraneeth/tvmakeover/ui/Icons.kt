@@ -19,7 +19,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Simple line icons drawn in code, so the app ships no icon font or third-party art. */
-enum class Glyph { Home, Search, Inputs, Apps, Settings, Picture, Sound, Wifi, LinkOut, ChevronDown, Back, Chip, Lock, Check, Circle, ChevronRight }
+enum class Glyph { Home, Search, Inputs, Apps, Settings, Picture, Sound, Wifi, LinkOut, ChevronDown, Back, Chip, Lock, Check, Circle, ChevronRight, Refresh, Mic, Edit, ChevronLeft, Play }
 
 @Composable
 fun Icon(glyph: Glyph, size: Dp, modifier: Modifier = Modifier, color: Color = Tokens.Text) {
@@ -90,6 +90,35 @@ fun DrawScope.drawGlyph(g: Glyph, c: Color) {
             line(c, st, 0.6f, 0.18f, 0.82f, 0.18f, 0.82f, 0.4f)
         }
         Glyph.ChevronDown -> line(c, st, 0.25f, 0.38f, 0.5f, 0.63f, 0.75f, 0.38f)
+        Glyph.ChevronLeft -> line(c, st, 0.6f, 0.25f, 0.38f, 0.5f, 0.6f, 0.75f)
+        Glyph.Refresh -> {
+            // A circular arrow: most of a ring, with an arrowhead at its end.
+            drawArc(c, -60f, 290f, false, pt(0.2f, 0.2f), androidx.compose.ui.geometry.Size(s * 0.6f, s * 0.6f), style = st)
+            line(c, st, 0.62f, 0.12f, 0.78f, 0.25f, 0.6f, 0.36f)
+        }
+        Glyph.Mic -> {
+            box(c, st, 0.38f, 0.12f, 0.62f, 0.56f, radius = 0.12f)
+            val p = Path().apply {
+                val a = pt(0.26f, 0.44f); moveTo(a.x, a.y)
+                val c1 = pt(0.26f, 0.72f); val e = pt(0.5f, 0.72f); quadraticTo(c1.x, c1.y, e.x, e.y)
+                val c2 = pt(0.74f, 0.72f); val f = pt(0.74f, 0.44f); quadraticTo(c2.x, c2.y, f.x, f.y)
+            }
+            drawPath(p, c, style = st)
+            line(c, st, 0.5f, 0.72f, 0.5f, 0.88f)
+            line(c, st, 0.36f, 0.88f, 0.64f, 0.88f)
+        }
+        Glyph.Edit -> {
+            line(c, st, 0.2f, 0.8f, 0.24f, 0.62f, 0.66f, 0.2f, 0.8f, 0.34f, 0.38f, 0.76f, 0.2f, 0.8f)
+        }
+        Glyph.Play -> {
+            val p = Path().apply {
+                val a = pt(0.3f, 0.18f); moveTo(a.x, a.y)
+                val b = pt(0.82f, 0.5f); lineTo(b.x, b.y)
+                val e = pt(0.3f, 0.82f); lineTo(e.x, e.y)
+                close()
+            }
+            drawPath(p, c, style = st)
+        }
         Glyph.ChevronRight -> line(c, st, 0.4f, 0.25f, 0.62f, 0.5f, 0.4f, 0.75f)
         Glyph.Back -> {
             line(c, st, 0.34f, 0.2f, 0.14f, 0.4f, 0.34f, 0.6f)

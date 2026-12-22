@@ -34,7 +34,13 @@ object GenreBrowse {
         GenreEntry("Western", 37, 37),
     )
 
-    fun byName(name: String) = all.firstOrNull { it.name.equals(name, ignoreCase = true) }
+    fun byName(name: String) = all.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: ALL.takeIf { it.name.equals(name, true) }
+
+    /** Every genre at once: top titles by IMDb score with no genre filter. */
+    val ALL = GenreEntry("All genres", null, null)
+
+    /** The genre list as shown: All genres first. */
+    val listed = listOf(ALL) + all
 
     /** From one year before [today] to [today], so nothing unreleased shows. */
     /** What TMDB can't give for this genre, said plainly; null when it has both. */
