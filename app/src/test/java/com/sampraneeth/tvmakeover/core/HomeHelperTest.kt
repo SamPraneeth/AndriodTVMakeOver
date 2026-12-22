@@ -44,8 +44,8 @@ class HomeHelperTest {
 
     @Test
     fun neverLoopsAndCanBePaused() {
-        assertFalse(go(HomeHelper.GOOGLE_HOME, homes.first(), last = 9_000, now = 10_000))
-        assertTrue(go(HomeHelper.GOOGLE_HOME, homes.first(), last = 8_000, now = 10_000))
+        assertFalse(go(HomeHelper.GOOGLE_HOME, homes.first(), last = 9_500, now = 10_000))
+        assertTrue(go(HomeHelper.GOOGLE_HOME, homes.first(), last = 9_000, now = 10_000))
         assertFalse(go(HomeHelper.GOOGLE_HOME, homes.first(), on = false))
     }
 

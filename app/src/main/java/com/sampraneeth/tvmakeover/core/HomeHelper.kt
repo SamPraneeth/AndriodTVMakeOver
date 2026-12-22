@@ -17,8 +17,22 @@ object HomeHelper {
      */
     val watched = setOf(GOOGLE_HOME)
 
-    /** Ignore repeats this soon after opening the launcher, so it can never loop. */
-    const val COOLDOWN_MS = 1_500L
+    /**
+     * Google TV can report its home screen more than once for one press, so a
+     * second open this soon after the last is skipped. Short, because a skipped
+     * press used to leave the TV on Google home (a recheck now follows).
+     */
+    const val COOLDOWN_MS = 600L
+
+    /** How long after Google home shows to look again, in case TV Makeover didn't come forward. */
+    const val RECHECK_MS = 700L
+
+    /** A recheck only acts on a Google home sighting this recent. */
+    const val RECHECK_WINDOW_MS = 2_000L
+
+    /** At most this many opens in [CAP_WINDOW_MS], so a fight with Google home can't loop. */
+    const val MAX_OPENS = 8
+    const val CAP_WINDOW_MS = 10_000L
 
     /** After TV Makeover crashes, Home stays on Google TV this long (no crash loop). */
     const val STAND_DOWN_MS = 5L * 60 * 1000
@@ -38,9 +52,12 @@ object HomeHelper {
         wallNow: Long = 0L,
     ): Boolean = turnedOnInLauncher &&
         !recentlyCrashed(lastCrashAt, wallNow) &&
-        eventPackage in watched &&
-        eventClass != null && eventClass in homeActivities &&
+        isGoogleHome(eventPackage, eventClass, homeActivities) &&
         (lastOpenedAt == 0L || now - lastOpenedAt >= COOLDOWN_MS)
+
+    /** True for one of Google TV's home screens (not its search or other screens, not its setup app). */
+    fun isGoogleHome(eventPackage: String?, eventClass: String?, homeActivities: Set<String>): Boolean =
+        eventPackage in watched && eventClass != null && eventClass in homeActivities
 
     /** True within [STAND_DOWN_MS] after a crash. A crash time in the future (clock change) also counts, briefly. */
     fun recentlyCrashed(lastCrashAt: Long, wallNow: Long): Boolean =
@@ -51,5 +68,51 @@ object HomeHelper {
         val full = "$packageName/$serviceClass"
         val short = "$packageName/${serviceClass.removePrefix(packageName)}"
         return enabledServices.orEmpty().split(':').any { it.equals(full, true) || it.equals(short, true) }
+    }
+}
+
+/**
+ * Decides when to open TV Makeover over Google home, however fast Home is pressed.
+ * Times are from a clock that only moves forward (elapsedRealtime). Not thread
+ * safe: the service calls it from the main thread only.
+ *
+ * Each time Google home shows, [homeShown] may open TV Makeover at once; the
+ * service then calls [recheck] [HomeHelper.RECHECK_MS] later. The recheck opens
+ * TV Makeover again only if Google home was the last thing seen and TV Makeover
+ * hasn't come forward since, which covers a press that landed inside the
+ * cooldown or an open that Android dropped.
+ */
+class HomeGuard {
+    var lastOpenedAt = 0L
+        private set
+    var lastHomeAt = 0L
+        private set
+    private val opens = ArrayDeque<Long>()
+
+    /** Google TV's home screen just showed. True: open TV Makeover now. */
+    fun homeShown(now: Long): Boolean {
+        lastHomeAt = now
+        return tryOpen(now)
+    }
+
+    /**
+     * A while after Google home showed. [launcherResumed] / [launcherResumedAt]
+     * come from TV Makeover's own screen in the same app. If TV Makeover came
+     * forward after that sighting (and perhaps the owner then opened another
+     * app), nothing happens.
+     */
+    fun recheck(now: Long, launcherResumed: Boolean, launcherResumedAt: Long): Boolean {
+        if (lastHomeAt == 0L || now - lastHomeAt > HomeHelper.RECHECK_WINDOW_MS) return false
+        if (launcherResumed || launcherResumedAt >= lastHomeAt) return false
+        return tryOpen(now)
+    }
+
+    private fun tryOpen(now: Long): Boolean {
+        if (lastOpenedAt != 0L && now - lastOpenedAt < HomeHelper.COOLDOWN_MS) return false
+        while (opens.isNotEmpty() && now - opens.first() >= HomeHelper.CAP_WINDOW_MS) opens.removeFirst()
+        if (opens.size >= HomeHelper.MAX_OPENS) return false
+        opens.addLast(now)
+        lastOpenedAt = now
+        return true
     }
 }

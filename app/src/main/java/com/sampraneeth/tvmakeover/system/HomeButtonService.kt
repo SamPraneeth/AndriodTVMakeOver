@@ -4,10 +4,13 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import com.sampraneeth.tvmakeover.MainActivity
+import com.sampraneeth.tvmakeover.core.HomeGuard
 import com.sampraneeth.tvmakeover.core.HomeHelper
 
 /**
@@ -22,7 +25,19 @@ import com.sampraneeth.tvmakeover.core.HomeHelper
  */
 class HomeButtonService : AccessibilityService() {
     private var homes: Set<String> = emptySet()
-    private var lastOpenedAt = 0L
+    private val guard = HomeGuard()
+    private val main = Handler(Looper.getMainLooper())
+    private val recheck = Runnable {
+        if (!allowed()) return@Runnable
+        val now = SystemClock.elapsedRealtime()
+        if (guard.recheck(now, LauncherVisibility.resumed, LauncherVisibility.resumedAt)) {
+            openLauncher()
+            // One more look in case this open was dropped too; the guard's 2 s
+            // window and open cap stop it there.
+            main.postDelayed(recheckRef, HomeHelper.RECHECK_MS)
+        }
+    }
+    private val recheckRef: Runnable get() = recheck
 
     override fun onServiceConnected() {
         homes = googleHomeActivities()
@@ -31,19 +46,20 @@ class HomeButtonService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         if (homes.isEmpty()) homes = googleHomeActivities()
-        val now = SystemClock.elapsedRealtime()
-        val open = HomeHelper.shouldOpenLauncher(
-            eventPackage = event.packageName?.toString(),
-            eventClass = event.className?.toString(),
-            homeActivities = homes,
-            lastOpenedAt = lastOpenedAt,
-            now = now,
-            turnedOnInLauncher = isTurnedOn(this),
-            lastCrashAt = CrashLog.lastCrashAt(this),
-            wallNow = System.currentTimeMillis(),
-        )
-        if (!open) return
-        lastOpenedAt = now
+        if (!HomeHelper.isGoogleHome(event.packageName?.toString(), event.className?.toString(), homes)) return
+        if (!allowed()) return
+        if (guard.homeShown(SystemClock.elapsedRealtime())) openLauncher()
+        // Look again shortly: a fast second press, or an open Android dropped,
+        // would otherwise leave the TV on Google home.
+        main.removeCallbacks(recheck)
+        main.postDelayed(recheck, HomeHelper.RECHECK_MS)
+    }
+
+    /** On in TV Makeover's Settings, and not standing down after a crash. */
+    private fun allowed(): Boolean =
+        isTurnedOn(this) && !HomeHelper.recentlyCrashed(CrashLog.lastCrashAt(this), System.currentTimeMillis())
+
+    private fun openLauncher() {
         runCatching {
             startActivity(
                 Intent(Intent.ACTION_MAIN)
@@ -55,6 +71,11 @@ class HomeButtonService : AccessibilityService() {
     }
 
     override fun onInterrupt() = Unit
+
+    override fun onDestroy() {
+        main.removeCallbacks(recheck)
+        super.onDestroy()
+    }
 
     /** The activities in Google TV's home app that answer Home, enabled or not. */
     private fun googleHomeActivities(): Set<String> = runCatching {
