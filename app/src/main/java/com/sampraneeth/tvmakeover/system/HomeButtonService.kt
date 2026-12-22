@@ -14,10 +14,11 @@ import com.sampraneeth.tvmakeover.core.HomeHelper
  * The Home button helper. Google TV always sends Home to its own home screen,
  * so when that screen opens, this opens TV Makeover instead.
  *
- * It only receives events from Google TV's home and setup apps (see
+ * It only receives events from Google TV's home app (see
  * res/xml/home_button_service.xml), reads no screen content, and is off until
  * the owner turns it on in the TV's Accessibility settings. TV Makeover's own
- * Settings can pause it, and rollback.sh --home turns it off.
+ * Settings can pause it, and rollback.sh --home turns it off. If TV Makeover
+ * crashes, it stands down for a few minutes so Home stays on Google TV.
  */
 class HomeButtonService : AccessibilityService() {
     private var homes: Set<String> = emptySet()
@@ -38,6 +39,8 @@ class HomeButtonService : AccessibilityService() {
             lastOpenedAt = lastOpenedAt,
             now = now,
             turnedOnInLauncher = isTurnedOn(this),
+            lastCrashAt = CrashLog.lastCrashAt(this),
+            wallNow = System.currentTimeMillis(),
         )
         if (!open) return
         lastOpenedAt = now
@@ -53,7 +56,7 @@ class HomeButtonService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
-    /** The activities in Google TV's home and setup apps that answer Home, enabled or not. */
+    /** The activities in Google TV's home app that answer Home, enabled or not. */
     private fun googleHomeActivities(): Set<String> = runCatching {
         packageManager.queryIntentActivities(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),

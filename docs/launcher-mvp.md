@@ -145,6 +145,18 @@ In the project folder:
 
 ```sh
 git checkout launcher-mvp
+git status --short scripts
+```
+
+If that lists anything (for example scripts copied in from `phase-1` earlier), set them aside first, or `git pull` stops with "Please commit your changes or stash them":
+
+```sh
+git stash push --include-untracked -m "old scripts copy" -- scripts
+```
+
+This only touches the `scripts/` folder. Your `local.properties` (the keys) is git-ignored and outside it, so it stays as it is. The set-aside copy can be seen with `git stash list` and isn't needed: the updated scripts come with the pull. Then:
+
+```sh
 git pull
 ./gradlew assembleRelease
 ```
@@ -176,11 +188,11 @@ Google TV keeps the Home button for its own apps. Its home screen (`launcherx`) 
 
 The way launchers do it on Google TV is a small **Home button helper**: an accessibility service that opens the launcher whenever Google TV's home screen opens. TV Makeover now has one. Google TV's apps stay on, so nothing is disabled and undoing it is one switch.
 
-The helper only sees when Google TV's home or setup screen opens (it's limited to those two apps), and it reads nothing on screen. Google TV's home shows for a moment before TV Makeover opens.
+The helper only sees when Google TV's home screen opens (it's limited to Google TV's home app), and it reads nothing on screen. It never covers Google TV's setup app, so setup and recovery screens always show. If TV Makeover crashes, the helper stands down for 5 minutes, so Home goes to Google TV instead of into a crash loop. Google TV's home shows for a moment before TV Makeover opens.
 
 ### Safe path, one step at a time
 
-Keep wireless debugging on the whole time, and keep the Mac on the same Wi-Fi.
+Keep **USB debugging** on the whole time (on this TV that's the Developer options switch; ADB still connects over Wi-Fi), and keep the Mac on the same Wi-Fi.
 
 1. **Rollback first.** From this folder (the scripts are now on this branch too):
 

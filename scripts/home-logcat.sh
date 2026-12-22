@@ -60,7 +60,7 @@ if [ "$MODE" = "boot" ]; then
     adb connect "$SERIAL" >/dev/null 2>&1
     tries=$((tries + 1))
     if [ "$tries" -ge 36 ]; then
-      echo "The TV didn't reconnect. Check that wireless debugging is still on, then run this again." >&2
+      echo "The TV didn't reconnect. Check that USB debugging is still on in Developer options, then run this again." >&2
       exit 1
     fi
     sleep 5

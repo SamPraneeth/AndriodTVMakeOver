@@ -19,6 +19,10 @@ object CrashLog {
         val app = context.applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            // Written at once (commit), so the Home button helper sees it after the restart.
+            runCatching {
+                app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(KEY_AT, System.currentTimeMillis()).commit()
+            }
             runCatching {
                 val when_ = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
                 val ours = error.stackTrace.filter { it.className.startsWith("com.sampraneeth") }.take(6)
@@ -34,5 +38,11 @@ object CrashLog {
         runCatching { File(context.filesDir, FILE).delete() }
     }
 
+    /** When TV Makeover last crashed (wall clock), or 0. */
+    fun lastCrashAt(context: Context): Long =
+        runCatching { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_AT, 0L) }.getOrDefault(0L)
+
     private const val FILE = "last-crash.txt"
+    private const val PREFS = "crash"
+    private const val KEY_AT = "last_crash_at"
 }
