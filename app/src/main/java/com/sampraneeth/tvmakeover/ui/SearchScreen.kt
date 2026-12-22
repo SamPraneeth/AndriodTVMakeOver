@@ -19,13 +19,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
@@ -36,11 +38,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sampraneeth.tvmakeover.core.CatalogUrls
 import com.sampraneeth.tvmakeover.core.GenreBrowse
 import com.sampraneeth.tvmakeover.core.GenreEntry
+import com.sampraneeth.tvmakeover.core.Languages
 import com.sampraneeth.tvmakeover.core.Place
 import com.sampraneeth.tvmakeover.core.Ratings
 import com.sampraneeth.tvmakeover.core.SearchText
@@ -75,6 +79,8 @@ class SearchState {
     var genreLoading by mutableStateOf(false)
     var genreDone by mutableStateOf(0)
     var genreTotal by mutableStateOf(0)
+    /** The poster with focus, for the strip under the grid. */
+    var genreAt by mutableIntStateOf(0)
     val genreList = LazyListState()
     val genreGrid = LazyGridState()
     val nameTab = FocusRequester()
@@ -124,6 +130,7 @@ fun SearchScreen(state: SearchState, repo: CatalogRepository, focusKeys: Boolean
             state.genreDone = done
             state.genreTotal = total
         }
+        state.genreAt = 0
         state.genreTitles = list
         state.genreFor = g.name
         state.genreLoading = false
@@ -314,41 +321,139 @@ private fun GenreBrowser(state: SearchState, repo: CatalogRepository, modifier: 
                 GenreRow(g, chosen = state.genre?.name == g.name, state.genreFocus(g.name)) { state.genre = g }
             }
         }
-        Column(Modifier.weight(1f).fillMaxHeight().glass(22.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Text sits 16 dp in; the grid sits 6 dp in with 10 dp of its own padding,
+        // so posters line up at 16 dp and the focus ring on the outer ones isn't cut off.
+        Column(Modifier.weight(1f).fillMaxHeight().glass(22.dp).padding(vertical = 16.dp, horizontal = 6.dp)) {
             val g = state.genre
             if (g == null) {
-                T("Pick a genre. You'll get movies and series released in the last 12 months, highest IMDb score first, with titles in your languages included.", 15.sp, color = Tokens.TextSecondary, maxLines = 3)
+                T(
+                    "Pick a genre. You'll get movies and series released in the last 12 months, highest IMDb score first, with titles in your languages included.",
+                    15.sp, color = Tokens.TextSecondary, maxLines = 3, modifier = Modifier.padding(horizontal = 10.dp),
+                )
                 return@Column
             }
-            val count = state.genreTitles.size
-            T(
+            val list = state.genreTitles
+            val loading = state.genreLoading
+            T(GenreBrowse.header(g, loading, state.genreDone, state.genreTotal, list.size, repo.hasKeys), 15.sp, weight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp))
+            Gap(6.dp)
+            if (loading) {
+                ProgressBar(if (state.genreTotal == 0) 0f else state.genreDone / state.genreTotal.toFloat(), Modifier.padding(horizontal = 10.dp))
+            } else {
+                Spacer(Modifier.height(PROGRESS_H))
+            }
+            Box(Modifier.fillMaxWidth().height(GRID_H)) {
                 when {
-                    state.genreLoading && state.genreTotal == 0 -> "Finding ${g.name} titles from the last 12 months"
-                    state.genreLoading -> "Getting IMDb scores, ${state.genreDone} of ${state.genreTotal}"
-                    count == 0 -> "No ${g.name} titles out in the last 12 months yet"
-                    else -> "${g.name}: $count titles from the last 12 months, best IMDb score first"
-                },
-                15.sp, weight = FontWeight.SemiBold,
-            )
-            val note = listOfNotNull(
-                if (!repo.hasKeys) "Sample titles. Add your free TMDB and OMDb keys for real ones." else null,
-                GenreBrowse.note(g),
-            ).joinToString(" ")
-            if (note.isNotEmpty()) T(note, 13.sp, color = Tokens.TextSecondary, maxLines = 2)
-            if (!state.genreLoading && count > 0) {
-                LazyVerticalGrid(
-                    columns = GridCells.FixedSize(84.dp),
-                    state = state.genreGrid,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(vertical = 8.dp, horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(Tokens.TileGap),
-                    verticalArrangement = Arrangement.spacedBy(Tokens.TileGap),
-                ) {
-                    gridItems(state.genreTitles, key = { it.key }) { t ->
-                        PosterCard(t, repo.region, state.rowFocus(t.key)) { onOpen(t) }
+                    loading -> EmptyGrid()
+                    list.isNotEmpty() -> LazyVerticalGrid(
+                        columns = SixPosters,
+                        state = state.genreGrid,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(GRID_PAD),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(ROW_GAP),
+                    ) {
+                        gridItemsIndexed(list, key = { _, t -> t.key }) { i, t ->
+                            GenrePoster(t, repo.region, state.rowFocus(t.key), onFocus = { state.genreAt = i }) { onOpen(t) }
+                        }
                     }
                 }
             }
+            Box(Modifier.padding(horizontal = 10.dp)) {
+                when {
+                    loading -> StripPlaceholder()
+                    list.isNotEmpty() -> FocusStrip(list[state.genreAt.coerceIn(0, list.lastIndex)], state.genreAt.coerceIn(0, list.lastIndex), list.size)
+                }
+            }
+        }
+    }
+}
+
+private val POSTER_W = 78.dp
+private val POSTER_H = 117.dp
+private val ROW_GAP = 17.dp
+/** Room for the focus ring: 2 dp gap + 4 dp ring, scaled 1.06, about 8.7 dp outside the poster. */
+private val GRID_PAD = 10.dp
+private val PROGRESS_H = 4.dp
+/** Two full rows of posters, so 12 show at once. */
+private val GRID_H = POSTER_H * 2 + ROW_GAP + GRID_PAD * 2
+private val STRIP_H = 75.dp
+
+/** Six fixed-size columns; the grid spreads them edge to edge (space between). */
+private object SixPosters : GridCells {
+    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
+        val w = POSTER_W.roundToPx().coerceAtMost(availableSize / 6)
+        return List(6) { w }
+    }
+}
+
+@Composable
+private fun GenrePoster(t: Title, region: String, focusRequester: FocusRequester, onFocus: () -> Unit, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        Modifier
+            .size(POSTER_W, POSTER_H)
+            .tvFocus(10.dp, lift = LIFT_CARD, grow = 3.dp, ring = 4.dp, focusRequester = focusRequester, onFocus = {
+                focused = it
+                if (it) onFocus()
+            }, onClick = onClick)
+            .clip(RoundedCornerShape(10.dp)),
+    ) {
+        Poster(t, Modifier.fillMaxSize(), width = 185, nameWhenNoArt = true)
+        val first = (t.offers[region] ?: t.offers["US"]).orEmpty().firstOrNull()
+        if (first != null) Box(Modifier.align(Alignment.TopEnd).padding(5.dp)) { ProviderLogo(first, 18.dp) }
+        ScoreChips(t, focused, Modifier.align(Alignment.BottomStart).padding(5.dp))
+    }
+}
+
+/** The focused title, from what's already loaded: no lookups here. */
+@Composable
+private fun FocusStrip(t: Title, index: Int, count: Int) {
+    Column(Modifier.fillMaxWidth().height(STRIP_H)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.14f)))
+        Gap(9.dp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // A long name gets "..." and the year, kind and language stay visible.
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                T(t.name, 21.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
+                T(listOfNotNull(t.year?.toString(), t.kindLabel, Languages.name(t.language)).joinToString("   "), 14.sp, color = Tokens.TextSecondary)
+            }
+            T("${index + 1} of $count", 14.sp, color = Tokens.TextSecondary)
+        }
+        Gap(8.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            t.scores?.let { Ratings.badges(it, Place.Hero) }.orEmpty().forEach { RatingBadge(it) }
+        }
+    }
+}
+
+@Composable
+private fun ProgressBar(fraction: Float, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(PROGRESS_H).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.12f))) {
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().background(Tokens.Ring))
+    }
+}
+
+@Composable
+private fun EmptyGrid() {
+    Column(Modifier.fillMaxSize().padding(GRID_PAD), verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
+        repeat(2) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                repeat(6) { Box(Modifier.size(POSTER_W, POSTER_H).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.06f))) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StripPlaceholder() {
+    val bar = Color.White.copy(alpha = 0.07f)
+    Column(Modifier.fillMaxWidth().height(STRIP_H)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.14f)))
+        Gap(13.dp)
+        Box(Modifier.size(210.dp, 17.dp).clip(RoundedCornerShape(9.dp)).background(bar))
+        Gap(12.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(100.dp, 180.dp, 125.dp).forEach { w -> Box(Modifier.size(w, 28.dp).clip(RoundedCornerShape(14.dp)).background(bar)) }
         }
     }
 }

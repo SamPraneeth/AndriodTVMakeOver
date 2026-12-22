@@ -78,4 +78,15 @@ class GenreBrowseTest {
         assertEquals("Series only: TMDB has no Kids genre for movies.", GenreBrowse.note(GenreBrowse.byName("Kids")!!))
         assertEquals(null, GenreBrowse.note(GenreBrowse.byName("Mystery")!!))
     }
+
+    @Test
+    fun headerLineForEachState() {
+        val m = GenreBrowse.byName("Mystery")!!
+        val th = GenreBrowse.byName("Thriller")!!
+        assertEquals("Finding Mystery titles from the last 12 months", GenreBrowse.header(m, true, 0, 0, 0, true))
+        assertEquals("Getting IMDb scores, 12 of 57", GenreBrowse.header(m, true, 12, 57, 0, true))
+        assertEquals("Mystery: 57 titles from the last 12 months, best IMDb score first", GenreBrowse.header(m, false, 57, 57, 57, true))
+        assertEquals("Thriller (movies only): 40 titles from the last 12 months, best IMDb score first", GenreBrowse.header(th, false, 40, 40, 40, true))
+        assertEquals("No Mystery titles out in the last 12 months yet", GenreBrowse.header(m, false, 0, 0, 0, true))
+    }
 }

@@ -197,30 +197,35 @@ fun PosterCard(
             Poster(title, Modifier.fillMaxSize(), width = 185)
             val first = (title.offers[region] ?: title.offers["US"]).orEmpty().firstOrNull()
             if (first != null) Box(Modifier.align(Alignment.TopEnd).padding(5.dp)) { ProviderLogo(first, 20.dp) }
-            val scores = title.scores
-            if (scores != null) {
-                val place = if (focused) Place.PosterFocused else Place.Poster
-                Column(Modifier.align(Alignment.BottomStart).padding(5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Ratings.badges(scores, place).forEach { b ->
-                        Row(
-                            Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xB30B1020)).padding(horizontal = 6.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            RatingMark(b.site, b.fraction, 10.dp)
-                            T(b.value, 12.sp, weight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
+            ScoreChips(title, focused, Modifier.align(Alignment.BottomStart).padding(5.dp))
         }
         T(title.name, 14.sp, weight = FontWeight.SemiBold)
     }
 }
 
+/** IMDb on a poster, Rotten Tomatoes added while it has focus. Missing scores show nothing. */
+@Composable
+fun ScoreChips(title: Title, focused: Boolean, modifier: Modifier = Modifier) {
+    val scores = title.scores ?: return
+    val badges = Ratings.badges(scores, if (focused) Place.PosterFocused else Place.Poster)
+    if (badges.isEmpty()) return
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        badges.forEach { b ->
+            Row(
+                Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xB30B1020)).padding(horizontal = 6.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                RatingMark(b.site, b.fraction, 10.dp)
+                T(b.value, 12.sp, weight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
 /** The TMDB poster, or drawn art while it loads or when there's none. */
 @Composable
-fun Poster(title: Title, modifier: Modifier = Modifier, width: Int = 342) {
+fun Poster(title: Title, modifier: Modifier = Modifier, width: Int = 342, nameWhenNoArt: Boolean = title.id >= 0) {
     val url = CatalogUrls.image(title.posterPath, width)
     val image by rememberImage(url)
     Box(modifier) {
@@ -229,7 +234,7 @@ fun Poster(title: Title, modifier: Modifier = Modifier, width: Int = 342) {
             Image(img, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
             PosterArtwork(SampleMovies.art(title), Modifier.fillMaxSize())
-            if (title.id >= 0) T(title.name, 12.sp, weight = FontWeight.Bold, maxLines = 3, modifier = Modifier.padding(8.dp))
+            if (nameWhenNoArt) T(title.name, 12.sp, weight = FontWeight.Bold, maxLines = 3, modifier = Modifier.padding(8.dp))
         }
     }
 }

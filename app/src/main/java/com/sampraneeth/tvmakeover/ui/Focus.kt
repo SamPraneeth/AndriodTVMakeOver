@@ -58,6 +58,7 @@ fun Modifier.tvFocus(
     corner: Dp,
     lift: Float = LIFT_CARD,
     grow: Dp = if (lift <= LIFT_ROW) 2.dp else 4.dp,
+    ring: Dp = 2.dp,
     focusRequester: FocusRequester? = null,
     properties: (FocusProperties.() -> Unit)? = null,
     onFocus: (Boolean) -> Unit = {},
@@ -108,7 +109,7 @@ fun Modifier.tvFocus(
             }
             if (focused) {
                 val gap = 2.dp.toPx()
-                val ring = 2.dp.toPx()
+                val ringPx = ring.toPx()
                 fun outline(inset: Float, stroke: Float, color: Color) = drawRoundRect(
                     color = color,
                     topLeft = Offset(-inset, -inset),
@@ -117,7 +118,7 @@ fun Modifier.tvFocus(
                     style = Stroke(stroke),
                 )
                 outline(gap / 2, gap, Tokens.RingGap)
-                outline(gap + ring / 2, ring, Tokens.Ring)
+                outline(gap + ringPx / 2, ringPx, Tokens.Ring)
             }
         }
         .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)

@@ -44,6 +44,22 @@ object GenreBrowse {
         else -> null
     }
 
+    /** The line above the grid. Movie-only and series-only genres say so here. */
+    fun header(g: GenreEntry, loading: Boolean, done: Int, total: Int, count: Int, hasKeys: Boolean): String {
+        val name = when {
+            g.movieId == null -> "${g.name} (series only)"
+            g.seriesId == null -> "${g.name} (movies only)"
+            else -> g.name
+        }
+        return when {
+            loading && total == 0 -> "Finding ${g.name} titles from the last 12 months"
+            loading -> "Getting IMDb scores, $done of $total"
+            !hasKeys -> "Sample ${g.name} titles. Add your free TMDB and OMDb keys for real ones."
+            count == 0 -> "No ${g.name} titles out in the last 12 months yet"
+            else -> "$name: $count titles from the last 12 months, best IMDb score first"
+        }
+    }
+
     fun window(today: LocalDate): Pair<String, String> = today.minusYears(1).toString() to today.toString()
 
     /** Highest IMDb score first; titles without one go last, in the order they came. */
