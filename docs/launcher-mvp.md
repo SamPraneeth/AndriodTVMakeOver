@@ -259,6 +259,18 @@ Keep **USB debugging** on the whole time (on this TV that's the Developer option
 
 Don't run `pm disable-user` on `setupwraith` or `launcherx` for this. Neither is needed.
 
+### If Home doesn't open TV Makeover
+
+TV Makeover's Settings page now shows the helper's live state under the Home button row: whether it's turned on in Accessibility, whether it's running, how many Google home screens it watches, whether it's paused, whether it's standing down after a crash (and until when), the last Google TV screen it saw and its last decision (for example "Google home seen, opening TV Makeover" or "not opening: TV Makeover crashed at 16:50:02, standing down until 16:55:02"). A photo of that page usually says why.
+
+The same lines go to the TV's log, read-only, from the Mac:
+
+```bash
+adb logcat -s TVMakeoverHome
+```
+
+Press Home once and the log shows each step: the screen seen, allowed or not and why, the recheck, the open, and any open error.
+
 ### Record what happens (logcat)
 
 If Home or a restart doesn't behave, this records the TV's log on the Mac. It changes nothing on the TV.

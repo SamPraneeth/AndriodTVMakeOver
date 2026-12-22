@@ -47,6 +47,8 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.sampraneeth.tvmakeover.core.MacCommands
 import com.sampraneeth.tvmakeover.core.Memory
 import com.sampraneeth.tvmakeover.system.CrashLog
+import com.sampraneeth.tvmakeover.system.HelperStatus
+import com.sampraneeth.tvmakeover.core.HomeHelper
 import com.sampraneeth.tvmakeover.system.HomeButtonService
 import com.sampraneeth.tvmakeover.system.SystemActions
 import kotlinx.coroutines.delay
@@ -123,6 +125,7 @@ private fun HomeButtonRow() {
             T("To send it here, turn on TV Makeover Home button in the TV's Accessibility settings.", 13.sp, color = Tokens.TextSecondary, maxLines = 2)
             PillButton("Open Accessibility", Glyph.LinkOut) { HomeButtonService.openAccessibilitySettings(context) }
         }
+        HelperStatusLines(enabledOnTv = false, paused = !on)
     } else {
         Row(
             Modifier
@@ -140,6 +143,41 @@ private fun HomeButtonRow() {
             }
             Toggle(on = on)
         }
+        HelperStatusLines(enabledOnTv = true, paused = !on)
+    }
+}
+
+/**
+ * The helper's live state, refreshed every second, so a photo of this page
+ * shows why Home did what it did: connected or not, paused, standing down
+ * after a crash, the last Google home screen seen and the last decision.
+ */
+@Composable
+private fun HelperStatusLines(enabledOnTv: Boolean, paused: Boolean) {
+    val context = LocalContext.current
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1_000)
+            tick++
+        }
+    }
+    val lines = remember(tick, enabledOnTv, paused) {
+        val crashAt = CrashLog.lastCrashAt(context)
+        val standDown = HomeHelper.recentlyCrashed(crashAt, System.currentTimeMillis())
+        listOfNotNull(
+            "Turned on in the TV's Accessibility settings: ${if (enabledOnTv) "yes" else "no"}",
+            "Helper running: ${if (HelperStatus.connected) "yes, since ${HelperStatus.clock(HelperStatus.connectedAt)}" else "no"}",
+            "Google home screens it watches: ${HelperStatus.homeScreens.size.takeIf { HelperStatus.connected }?.toString() ?: "-"}",
+            "Paused here: ${if (paused) "yes" else "no"}",
+            "Standing down after a crash: ${if (standDown) "until ${HelperStatus.clock(crashAt + HomeHelper.STAND_DOWN_MS)}" else "no"}",
+            "Last Google TV screen seen: ${if (HelperStatus.lastEventAt == 0L) "none yet" else "${HelperStatus.clock(HelperStatus.lastEventAt)}, ${HelperStatus.lastEvent.substringAfterLast('.')}"}",
+            "Last decision: ${if (HelperStatus.lastDecisionAt == 0L) "none yet" else "${HelperStatus.clock(HelperStatus.lastDecisionAt)}, ${HelperStatus.lastDecision}"}",
+            HelperStatus.lastOpenError?.let { "Last open error: $it" },
+        )
+    }
+    Column(Modifier.padding(start = 6.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        lines.forEach { T(it, 11.sp, color = Tokens.TextSecondary, maxLines = 2) }
     }
 }
 

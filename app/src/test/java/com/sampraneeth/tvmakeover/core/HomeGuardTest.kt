@@ -130,4 +130,17 @@ class HomeGuardTest {
         assertFalse(g.homeShown(1_020))
         assertFalse(g.homeShown(1_100))
     }
+
+    @Test
+    fun eachDecisionSaysWhy() {
+        val g = HomeGuard()
+        assertTrue(g.homeShown(1_000))
+        assertEquals("open", g.lastReason)
+        assertFalse(g.homeShown(1_100))
+        assertEquals("skipped: opened 100 ms ago (repeat)", g.lastReason)
+        assertFalse(g.recheck(1_700, launcherResumed = true, launcherResumedAt = 1_400))
+        assertEquals("recheck: TV Makeover already came forward", g.lastReason)
+        assertFalse(g.recheck(9_000, launcherResumed = false, launcherResumedAt = 0))
+        assertEquals("recheck: Google home was seen too long ago", g.lastReason)
+    }
 }
