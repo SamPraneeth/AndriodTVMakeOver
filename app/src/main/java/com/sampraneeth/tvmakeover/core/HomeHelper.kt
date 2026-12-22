@@ -89,6 +89,10 @@ class HomeGuard {
         private set
     private val opens = ArrayDeque<Long>()
 
+    /** Why the last call decided what it did, for the log and Settings. Changes no decision. */
+    var lastReason = ""
+        private set
+
     /** Google TV's home screen just showed. True: open TV Makeover now. */
     fun homeShown(now: Long): Boolean {
         lastHomeAt = now
@@ -102,17 +106,30 @@ class HomeGuard {
      * app), nothing happens.
      */
     fun recheck(now: Long, launcherResumed: Boolean, launcherResumedAt: Long): Boolean {
-        if (lastHomeAt == 0L || now - lastHomeAt > HomeHelper.RECHECK_WINDOW_MS) return false
-        if (launcherResumed || launcherResumedAt >= lastHomeAt) return false
+        if (lastHomeAt == 0L || now - lastHomeAt > HomeHelper.RECHECK_WINDOW_MS) {
+            lastReason = "recheck: Google home was seen too long ago"
+            return false
+        }
+        if (launcherResumed || launcherResumedAt >= lastHomeAt) {
+            lastReason = "recheck: TV Makeover already came forward"
+            return false
+        }
         return tryOpen(now)
     }
 
     private fun tryOpen(now: Long): Boolean {
-        if (lastOpenedAt != 0L && now - lastOpenedAt < HomeHelper.COOLDOWN_MS) return false
+        if (lastOpenedAt != 0L && now - lastOpenedAt < HomeHelper.COOLDOWN_MS) {
+            lastReason = "skipped: opened ${now - lastOpenedAt} ms ago (repeat)"
+            return false
+        }
         while (opens.isNotEmpty() && now - opens.first() >= HomeHelper.CAP_WINDOW_MS) opens.removeFirst()
-        if (opens.size >= HomeHelper.MAX_OPENS) return false
+        if (opens.size >= HomeHelper.MAX_OPENS) {
+            lastReason = "skipped: ${HomeHelper.MAX_OPENS} opens in the last 10 s"
+            return false
+        }
         opens.addLast(now)
         lastOpenedAt = now
+        lastReason = "open"
         return true
     }
 }

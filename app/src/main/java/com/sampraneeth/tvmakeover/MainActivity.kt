@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         LauncherVisibility.onResume()
+        runCatching { android.util.Log.i(com.sampraneeth.tvmakeover.system.HelperStatus.TAG, "TV Makeover in front") }
         resumed.value = true
     }
 

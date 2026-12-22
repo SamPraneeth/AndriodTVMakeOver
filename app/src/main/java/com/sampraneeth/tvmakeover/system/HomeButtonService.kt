@@ -28,9 +28,14 @@ class HomeButtonService : AccessibilityService() {
     private val guard = HomeGuard()
     private val main = Handler(Looper.getMainLooper())
     private val recheck = Runnable {
-        if (!allowed()) return@Runnable
+        blockReason()?.let {
+            HelperStatus.decision("recheck: not allowed ($it)")
+            return@Runnable
+        }
         val now = SystemClock.elapsedRealtime()
-        if (guard.recheck(now, LauncherVisibility.resumed, LauncherVisibility.resumedAt)) {
+        val open = guard.recheck(now, LauncherVisibility.resumed, LauncherVisibility.resumedAt)
+        HelperStatus.decision(if (open) "recheck: TV Makeover didn't come forward, opening it again" else guard.lastReason)
+        if (open) {
             openLauncher()
             // One more look in case this open was dropped too; the guard's 2 s
             // window and open cap stop it there.
@@ -41,23 +46,43 @@ class HomeButtonService : AccessibilityService() {
 
     override fun onServiceConnected() {
         homes = googleHomeActivities()
+        HelperStatus.connected(homes)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        if (homes.isEmpty()) homes = googleHomeActivities()
-        if (!HomeHelper.isGoogleHome(event.packageName?.toString(), event.className?.toString(), homes)) return
-        if (!allowed()) return
-        if (guard.homeShown(SystemClock.elapsedRealtime())) openLauncher()
+        if (homes.isEmpty()) {
+            homes = googleHomeActivities()
+            HelperStatus.homeScreens(homes)
+        }
+        val pkg = event.packageName?.toString()
+        val cls = event.className?.toString()
+        val isHome = HomeHelper.isGoogleHome(pkg, cls, homes)
+        HelperStatus.event(pkg, cls, isHome)
+        if (!isHome) return
+        blockReason()?.let {
+            HelperStatus.decision("Google home seen, not opening: $it")
+            return
+        }
+        val open = guard.homeShown(SystemClock.elapsedRealtime())
+        HelperStatus.decision(if (open) "Google home seen, opening TV Makeover" else "Google home seen, ${guard.lastReason}")
+        if (open) openLauncher()
         // Look again shortly: a fast second press, or an open Android dropped,
         // would otherwise leave the TV on Google home.
         main.removeCallbacks(recheck)
         main.postDelayed(recheck, HomeHelper.RECHECK_MS)
+        HelperStatus.note("recheck in ${HomeHelper.RECHECK_MS} ms")
     }
 
-    /** On in TV Makeover's Settings, and not standing down after a crash. */
-    private fun allowed(): Boolean =
-        isTurnedOn(this) && !HomeHelper.recentlyCrashed(CrashLog.lastCrashAt(this), System.currentTimeMillis())
+    /** Null when the helper may open TV Makeover; otherwise why not (paused, or standing down after a crash). */
+    private fun blockReason(): String? {
+        if (!isTurnedOn(this)) return "paused in TV Makeover's Settings"
+        val crashAt = CrashLog.lastCrashAt(this)
+        if (HomeHelper.recentlyCrashed(crashAt, System.currentTimeMillis())) {
+            return "TV Makeover crashed at ${HelperStatus.clock(crashAt)}, standing down until ${HelperStatus.clock(crashAt + HomeHelper.STAND_DOWN_MS)}"
+        }
+        return null
+    }
 
     private fun openLauncher() {
         runCatching {
@@ -67,13 +92,19 @@ class HomeButtonService : AccessibilityService() {
                     .setClass(this, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),
             )
-        }
+        }.onSuccess { HelperStatus.openSucceeded() }.onFailure { HelperStatus.openFailed(it) }
     }
 
     override fun onInterrupt() = Unit
 
+    override fun onUnbind(intent: Intent?): Boolean {
+        HelperStatus.disconnected("unbound")
+        return super.onUnbind(intent)
+    }
+
     override fun onDestroy() {
         main.removeCallbacks(recheck)
+        HelperStatus.disconnected("destroyed")
         super.onDestroy()
     }
 
