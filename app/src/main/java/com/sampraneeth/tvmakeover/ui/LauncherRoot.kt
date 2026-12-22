@@ -128,6 +128,8 @@ private fun Launcher(repo: AppRepository, catalog: CatalogRepository, resumed: S
             VpnWatcher.start(appContext)
             // A few more pages of the saved audio list, if today's and this month's allowance has room.
             catalog.startAudioIndex()
+            // IMDb's ratings file, at most once a day, a minute from now.
+            catalog.startImdbRefresh()
         }
     }
     val vpn by VpnWatcher.state.collectAsState()

@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -44,6 +45,7 @@ import androidx.compose.ui.zIndex
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import com.sampraneeth.tvmakeover.core.ImdbRatings
 import com.sampraneeth.tvmakeover.core.MacCommands
 import com.sampraneeth.tvmakeover.core.Memory
 import com.sampraneeth.tvmakeover.system.CrashLog
@@ -98,6 +100,7 @@ fun SettingsScreen(solidPanels: Boolean, hasKeys: Boolean, hasStreamingKey: Bool
                 }
                 VpnCountryRow()
                 MyLanguageRow()
+                ImdbFileRow()
                 ContinueWatchingRow()
             }
             Gap(12.dp)
@@ -358,6 +361,18 @@ private fun MyLanguageRow() {
             T("Listed first in audio on Details, with the services that have it. OK changes it.", 13.sp, color = Tokens.TextSecondary, maxLines = 2)
             if (catalog != null) T(remember(lang) { catalog.audioIndexProgress(lang) }, 12.sp, color = Tokens.TextSecondary, maxLines = 3)
         }
+    }
+}
+
+/** When IMDb's ratings file was last fetched, how big it is, and IMDb's credit line. */
+@Composable
+private fun ImdbFileRow() {
+    val catalog = LocalCatalog.current ?: return
+    val version by catalog.imdbVersion.collectAsState()
+    val resumed by LocalResumed.current
+    Column(Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
+        T(remember(version, resumed) { catalog.imdbStatus() }, 13.sp, color = Tokens.TextSecondary, maxLines = 3)
+        T(ImdbRatings.CREDIT, 12.sp, color = Tokens.TextSecondary, maxLines = 2)
     }
 }
 

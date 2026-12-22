@@ -80,6 +80,25 @@ class CatalogRepository private constructor(private val context: Context) {
     private var details: MutableMap<String, Pair<Long, Title>>? = null
     private val failed = HashMap<String, Long>()
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** IMDb's own daily ratings file: its score and votes win over OMDb's (see [ImdbStore]). */
+    private val imdb = ImdbStore(context)
+    val imdbVersion: kotlinx.coroutines.flow.StateFlow<Long> get() = imdb.version
+    private var imdbJob: Job? = null
+
+    /** A minute after the launcher comes up, fetch IMDb's file if the copy is over a day old. Never on the UI thread. */
+    fun startImdbRefresh() {
+        if (!hasKeys) return
+        synchronized(this) {
+            if (imdbJob?.isActive == true) return
+            imdbJob = background.launch {
+                delay(60_000)
+                if (imdb.due(now())) imdb.refresh(now())
+            }
+        }
+    }
+
+    fun imdbStatus(): String = imdb.status()
     private var flushJob: Job? = null
     private var refreshing: Job? = null
 
@@ -108,7 +127,7 @@ class CatalogRepository private constructor(private val context: Context) {
             }
         }
         refreshPoolRegionsOnce(pool)
-        val chosen = Picks.choose(pool, max = 13, seed = seed, exclude = exclude) // a new random set every start
+        val chosen = Picks.choose(pool.map(imdb::apply), max = 13, seed = seed, exclude = exclude) // a new random set every start
         if (chosen.isEmpty()) samples(Source.Offline) else HomePicks(chosen.first(), chosen.drop(1), Source.Real)
     }
 
@@ -122,7 +141,7 @@ class CatalogRepository private constructor(private val context: Context) {
             if (enriched.any { it.scores != null }) writeTimed(file, enriched)
             enriched.ifEmpty { saved?.second.orEmpty() }
         }
-        list.take(3)
+        list.take(3).map(imdb::apply)
     }
 
     suspend fun search(query: String): List<Title> = withContext(Dispatchers.IO) {
@@ -136,14 +155,17 @@ class CatalogRepository private constructor(private val context: Context) {
      * no score remembers why (see [scoreNote]) and is asked about again later:
      * failed lookups after 15 minutes, "not rated yet" after a day.
      */
-    suspend fun enrich(title: Title): Title = withContext(Dispatchers.IO) {
+    suspend fun enrich(title: Title): Title = withContext(Dispatchers.IO) { imdb.apply(enrichInner(title)) }
+
+    private suspend fun enrichInner(title: Title): Title = withContext(Dispatchers.IO) {
         if (!hasKeys || title.id < 0) return@withContext title
         cachedEntry(title)?.let { (savedAt, cached) ->
             return@withContext if (savedAt < regionsSince) refreshOffers(cached) else cached
         }
         missFor(title.key)?.let { m ->
             if (now() - m.at < TopList.retryAfterMs(m.outcome) && m.outcome != ScoreOutcome.DailyLimit) return@withContext m.title ?: title
-            if (m.outcome == ScoreOutcome.DailyLimit && !omdbBudgetLeft()) return@withContext m.title ?: title
+            // With IMDb's file, a title still gets its score when OMDb's daily limit is used up.
+            if (m.outcome == ScoreOutcome.DailyLimit && !omdbBudgetLeft() && !imdb.ready) return@withContext m.title ?: title
         }
         lookups.withPermit {
             val d = Http.text(urls.details(title.kind, title.id))?.let { TmdbJson.details(it, title.kind, keepRegions) }
@@ -179,6 +201,9 @@ class CatalogRepository private constructor(private val context: Context) {
                 imdbVotes = r.result?.imdbVotes ?: title.imdbVotes,
                 imdbGenres = r.result?.genres?.ifEmpty { null } ?: title.imdbGenres,
             )
+            // Saved only once OMDb answered, so Rotten Tomatoes and Metacritic come too.
+            // Until then the title is looked up again (TMDB only once OMDb's day is used
+            // up) and IMDb's file still gives it a score.
             if (r.outcome == ScoreOutcome.Scored) {
                 clearMiss(full.key)
                 saveDetails(full)
