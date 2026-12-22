@@ -4,6 +4,8 @@ import android.content.Context
 import com.sampraneeth.tvmakeover.BuildConfig
 import com.sampraneeth.tvmakeover.core.CacheRule
 import com.sampraneeth.tvmakeover.core.CatalogUrls
+import com.sampraneeth.tvmakeover.core.GenreBrowse
+import com.sampraneeth.tvmakeover.core.GenreEntry
 import com.sampraneeth.tvmakeover.core.MonthlyBudget
 import com.sampraneeth.tvmakeover.core.StreamJson
 import com.sampraneeth.tvmakeover.core.StreamLink
@@ -179,6 +181,42 @@ class CatalogRepository private constructor(private val context: Context) {
         r.allowed
     }
 
+    /**
+     * Browse by genre: titles released in the last 12 months, sorted by IMDb
+     * score (no 7.5 floor). A few from each of the owner's languages first, then
+     * popular ones in any language: up to about 57 titles. The list is saved for
+     * 12 hours and scores for 3 days, so a genre costs at most ~57 OMDb lookups
+     * the first time and none when opened again the same day.
+     */
+    suspend fun genreTitles(genre: GenreEntry, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): List<Title> =
+        withContext(Dispatchers.IO) {
+            if (!hasKeys) {
+                return@withContext GenreBrowse.sort(SampleMovies.all.filter { t -> t.genres.any { it.equals(genre.name, true) } })
+            }
+            val file = File(dir, "genre-" + genre.name.lowercase(Locale.US).filter { it.isLetterOrDigit() } + ".json")
+            readTimed(file)?.takeIf { it.second.isNotEmpty() && CacheRule.fresh(it.first, now(), GENRE_MS) }?.let {
+                return@withContext GenreBrowse.sort(it.second)
+            }
+            val (from, to) = GenreBrowse.window(java.time.LocalDate.now())
+            val kinds = listOfNotNull(genre.movieId?.let { Kind.Movie to it }, genre.seriesId?.let { Kind.Series to it })
+            fun fetch(kind: Kind, id: Int, lang: String?): List<Title> =
+                Http.text(urls.discoverRecent(kind, id, lang, from, to))?.let { TmdbJson.results(it, kind) }.orEmpty()
+            coroutineScope {
+                val perLanguage = CatalogUrls.languages.associateWith { lang ->
+                    async { kinds.flatMap { (k, id) -> fetch(k, id, lang).take(if (k == Kind.Movie) 4 else 3) } }
+                }.mapValues { it.value.await() }
+                val anyLanguage = kinds.map { (k, id) -> async { fetch(k, id, null).take(8) } }.awaitAll().flatten()
+                val candidates = GenreBrowse.mix(perLanguage, anyLanguage, perLanguageMax = 7, anyMax = 8)
+                val done = java.util.concurrent.atomic.AtomicInteger(0)
+                onProgress(0, candidates.size)
+                val enriched = candidates.map { t ->
+                    async { enrich(t).also { onProgress(done.incrementAndGet(), candidates.size) } }
+                }.awaitAll()
+                if (enriched.any { it.scores?.imdb != null }) writeTimed(file, enriched)
+                GenreBrowse.sort(enriched)
+            }
+        }
+
     private fun refreshInBackground() {
         synchronized(this) {
             if (refreshing?.isActive == true) return
@@ -296,6 +334,7 @@ class CatalogRepository private constructor(private val context: Context) {
         private const val OMDB_DAILY_LIMIT = 900
         private const val FAILED_MS = 12L * 60 * 60 * 1000
         private const val LINKS_MS = 7L * 24 * 60 * 60 * 1000
+        private const val GENRE_MS = 12L * 60 * 60 * 1000
         /** Below the free plan's monthly requests, so the launcher never hits the limit. */
         private const val STREAMING_MONTHLY_LIMIT = 900
 

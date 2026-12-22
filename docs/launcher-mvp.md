@@ -2,6 +2,17 @@
 
 Status: **round 5: opening a title inside its app** (round 3 added the Home button helper for Google TV), not yet built into an APK here or tried on the TV. Round 2 (commit 41e8d6d) was installed by the owner; "set as home" didn't take on Google TV, and the reason and the safe path are below. Nothing in this round has been run on the TV or the Mac.
 
+## What changed in round 6: browse by genre
+
+Search now has two modes at the top: **By name** (the keyboard, as before) and **By genre**.
+
+- Pick a genre on the left, for example Mystery, and press OK. You get movies and series released in the **last 12 months up to today**, highest **IMDb score** first (the real score from OMDb). Titles with no IMDb score yet go at the end. There is no minimum score. Nothing unreleased is shown.
+- While scores load, the panel says "Getting IMDb scores, 12 of 50". The posters appear once, already sorted, so nothing moves under the focus. Moving through genres doesn't load anything; only pressing OK does.
+- **Your languages aren't buried.** For each genre it asks TMDB separately for English, Telugu, Hindi, Malayalam, Tamil, Kannada and Spanish (up to 4 movies and 3 series each, most popular first), then adds up to 8 popular titles in any language. That's about 57 titles at most per genre.
+- **Cost:** a genre's list is saved for 12 hours and each title's scores for 3 days. The first open of a genre uses up to about 57 of the 900 daily OMDb lookups; opening it again the same day uses none. When the daily 900 runs out, the rest show at the end without a score.
+- **Genres:** TMDB has separate movie and series genre lists. They're merged into one list of 20. Where TMDB has no series genre, the panel says "Movies only": Thriller, Horror, History, Music and Romance. Kids and Reality are series only. Action and Adventure share TMDB's "Action & Adventure" series genre; Fantasy and Sci-fi share "Sci-Fi & Fantasy"; War uses "War & Politics".
+- **Series** count as new when their **first episode** came out in the last 12 months. A show that started earlier and had a new season this year won't show up, because TMDB's search can't filter by season dates.
+
 ## What changed in round 5: open the title inside its app
 
 Pressing a service (a Watch on chip on Home, a where-to-watch chip or "Open in" on Details) now tries to open **that title** inside the app, not just the app's home:

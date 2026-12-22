@@ -22,6 +22,22 @@ class CatalogUrls(private val tmdbKey: String, private val omdbKey: String) {
         )
     }
 
+    /** Titles in one genre released between [from] and [to] (yyyy-mm-dd), most popular first. No rating floor. */
+    fun discoverRecent(kind: Kind, genreId: Int, language: String?, from: String, to: String): String {
+        val path = if (kind == Kind.Movie) "movie" else "tv"
+        val date = if (kind == Kind.Movie) "primary_release_date" else "first_air_date"
+        val params = buildList {
+            add("with_genres" to genreId.toString())
+            if (language != null) add("with_original_language" to language)
+            add("$date.gte" to from)
+            add("$date.lte" to to)
+            add("sort_by" to "popularity.desc")
+            add("vote_count.gte" to "5")
+            add("include_adult" to "false")
+        }
+        return tmdb("discover/$path", *params.toTypedArray())
+    }
+
     fun trending(): String = tmdb("trending/all/week")
 
     fun search(query: String): String = tmdb("search/multi", "query" to query, "include_adult" to "false")

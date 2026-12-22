@@ -16,6 +16,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,6 +39,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sampraneeth.tvmakeover.core.CatalogUrls
+import com.sampraneeth.tvmakeover.core.GenreBrowse
+import com.sampraneeth.tvmakeover.core.GenreEntry
 import com.sampraneeth.tvmakeover.core.Place
 import com.sampraneeth.tvmakeover.core.Ratings
 import com.sampraneeth.tvmakeover.core.SearchText
@@ -58,7 +65,25 @@ class SearchState {
     val firstKey = FocusRequester()
     val rows = HashMap<String, FocusRequester>()
     fun rowFocus(key: String) = rows.getOrPut(key) { FocusRequester() }
+
+    // Browse by genre
+    var mode by mutableStateOf(SearchMode.Name)
+    var genre by mutableStateOf<GenreEntry?>(null)
+    var genreTitles by mutableStateOf<List<Title>>(emptyList())
+    /** Which genre [genreTitles] belongs to, so coming back from Details doesn't load again. */
+    var genreFor by mutableStateOf("")
+    var genreLoading by mutableStateOf(false)
+    var genreDone by mutableStateOf(0)
+    var genreTotal by mutableStateOf(0)
+    val genreList = LazyListState()
+    val genreGrid = LazyGridState()
+    val nameTab = FocusRequester()
+    val genreTab = FocusRequester()
+    private val genreRows = HashMap<String, FocusRequester>()
+    fun genreFocus(name: String) = genreRows.getOrPut(name) { FocusRequester() }
 }
+
+enum class SearchMode { Name, Genre }
 
 private val letters = listOf("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "-", "'")
 private val numbers = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "&", ".", ":", "!")
@@ -87,10 +112,40 @@ fun SearchScreen(state: SearchState, repo: CatalogRepository, focusKeys: Boolean
         val top = coroutineScope { found.take(6).map { async { repo.enrich(it) } }.awaitAll() }
         state.results = top + found.drop(6)
     }
+    LaunchedEffect(state.genre) {
+        val g = state.genre ?: return@LaunchedEffect
+        if (state.genreFor == g.name && state.genreTitles.isNotEmpty()) return@LaunchedEffect
+        state.genreTitles = emptyList()
+        state.genreDone = 0
+        state.genreTotal = 0
+        state.genreLoading = true
+        // The list appears once, already sorted, so nothing moves under the focus.
+        val list = repo.genreTitles(g) { done, total ->
+            state.genreDone = done
+            state.genreTotal = total
+        }
+        state.genreTitles = list
+        state.genreFor = g.name
+        state.genreLoading = false
+        state.genreGrid.scrollToItem(0)
+    }
     LaunchedEffect(focusKeys) {
         if (!focusKeys) return@LaunchedEffect
-        // Back from Details: focus the result that was opened, else the first key.
-        val target = returnKey?.takeIf { k -> state.results.any { it.key == k } }?.let { state.rowFocus(it) } ?: state.firstKey
+        // Back from Details: focus what was opened. Coming from the side panel:
+        // the first key, or in genre mode the chosen genre.
+        val target = if (state.mode == SearchMode.Genre) {
+            val i = returnKey?.let { k -> state.genreTitles.indexOfFirst { it.key == k } } ?: -1
+            if (i >= 0) {
+                state.genreGrid.scrollToItem(i)
+                state.rowFocus(returnKey!!)
+            } else {
+                val g = state.genre ?: GenreBrowse.all.first()
+                state.genreList.scrollToItem(GenreBrowse.all.indexOf(g).coerceAtLeast(0))
+                state.genreFocus(g.name)
+            }
+        } else {
+            returnKey?.takeIf { k -> state.results.any { it.key == k } }?.let { state.rowFocus(it) } ?: state.firstKey
+        }
         repeat(3) {
             withFrameNanos { }
             runCatching { target.requestFocus() }
@@ -100,18 +155,30 @@ fun SearchScreen(state: SearchState, repo: CatalogRepository, focusKeys: Boolean
 
     Column(Modifier.fillMaxSize().padding(start = Tokens.ContentStart, end = Tokens.ContentEnd, top = Tokens.ContentTop, bottom = Tokens.ContentBottom)) {
         Row(
-            Modifier.fillMaxWidth().padding(end = 140.dp).height(44.dp).glass(22.dp).padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().padding(end = 140.dp).height(44.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Tokens.TileGap),
         ) {
-            Icon(Glyph.Search, 17.dp)
-            if (state.query.isEmpty()) {
-                T("Movies and series, typed with the keys below", 16.sp, color = Tokens.TextSecondary)
-            } else {
-                T(state.query + "|", 19.sp, weight = FontWeight.SemiBold)
+            Row(
+                Modifier.weight(1f).fillMaxHeight().glass(22.dp).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(Glyph.Search, 17.dp)
+                when {
+                    state.mode == SearchMode.Genre -> T("Newest titles in a genre, best IMDb score first", 16.sp, color = Tokens.TextSecondary)
+                    state.query.isEmpty() -> T("Movies and series, typed with the keys below", 16.sp, color = Tokens.TextSecondary)
+                    else -> T(state.query + "|", 19.sp, weight = FontWeight.SemiBold)
+                }
             }
+            PillButton("By name", null, white = state.mode == SearchMode.Name, focusRequester = state.nameTab) { state.mode = SearchMode.Name }
+            PillButton("By genre", null, white = state.mode == SearchMode.Genre, focusRequester = state.genreTab) { state.mode = SearchMode.Genre }
         }
         Gap(14.dp)
+        if (state.mode == SearchMode.Genre) {
+            GenreBrowser(state, repo, Modifier.fillMaxWidth().weight(1f), onOpen)
+            return@Column
+        }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(Tokens.TileGap)) {
             Column(Modifier.weight(0.48f).fillMaxHeight().glass(22.dp).padding(16.dp)) {
                 Keyboard(state)
@@ -231,5 +298,72 @@ private fun Preview(start: Title, repo: CatalogRepository, onOpen: (Title) -> Un
                 T("IMDb page on your phone", 13.sp, color = Tokens.TextSecondary)
             }
         }
+    }
+}
+
+@Composable
+private fun GenreBrowser(state: SearchState, repo: CatalogRepository, modifier: Modifier, onOpen: (Title) -> Unit) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Tokens.TileGap)) {
+        LazyColumn(
+            Modifier.width(168.dp).fillMaxHeight().glass(22.dp),
+            state = state.genreList,
+            contentPadding = PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(GenreBrowse.all, key = { it.name }) { g ->
+                GenreRow(g, chosen = state.genre?.name == g.name, state.genreFocus(g.name)) { state.genre = g }
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxHeight().glass(22.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val g = state.genre
+            if (g == null) {
+                T("Pick a genre. You'll get movies and series released in the last 12 months, highest IMDb score first, with titles in your languages included.", 15.sp, color = Tokens.TextSecondary, maxLines = 3)
+                return@Column
+            }
+            val count = state.genreTitles.size
+            T(
+                when {
+                    state.genreLoading && state.genreTotal == 0 -> "Finding ${g.name} titles from the last 12 months"
+                    state.genreLoading -> "Getting IMDb scores, ${state.genreDone} of ${state.genreTotal}"
+                    count == 0 -> "No ${g.name} titles out in the last 12 months yet"
+                    else -> "${g.name}: $count titles from the last 12 months, best IMDb score first"
+                },
+                15.sp, weight = FontWeight.SemiBold,
+            )
+            val note = listOfNotNull(
+                if (!repo.hasKeys) "Sample titles. Add your free TMDB and OMDb keys for real ones." else null,
+                GenreBrowse.note(g),
+            ).joinToString(" ")
+            if (note.isNotEmpty()) T(note, 13.sp, color = Tokens.TextSecondary, maxLines = 2)
+            if (!state.genreLoading && count > 0) {
+                LazyVerticalGrid(
+                    columns = GridCells.FixedSize(84.dp),
+                    state = state.genreGrid,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 8.dp, horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Tokens.TileGap),
+                    verticalArrangement = Arrangement.spacedBy(Tokens.TileGap),
+                ) {
+                    gridItems(state.genreTitles, key = { it.key }) { t ->
+                        PosterCard(t, repo.region, state.rowFocus(t.key)) { onOpen(t) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GenreRow(g: GenreEntry, chosen: Boolean, focusRequester: FocusRequester, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .tvFocus(12.dp, lift = LIFT_ROW, focusRequester = focusRequester, onClick = onClick)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (chosen) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.05f))
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        T(g.name, 15.sp, weight = if (chosen) FontWeight.Bold else FontWeight.Medium)
     }
 }
