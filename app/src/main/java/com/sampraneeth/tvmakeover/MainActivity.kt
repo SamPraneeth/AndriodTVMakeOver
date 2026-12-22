@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import com.sampraneeth.tvmakeover.data.AppRepository
 import com.sampraneeth.tvmakeover.data.CatalogRepository
 import com.sampraneeth.tvmakeover.system.CrashLog
+import com.sampraneeth.tvmakeover.system.LauncherVisibility
 import com.sampraneeth.tvmakeover.ui.LauncherRoot
 
 /**
@@ -65,11 +66,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        LauncherVisibility.onResume()
         resumed.value = true
     }
 
     override fun onPause() {
         resumed.value = false
+        LauncherVisibility.onPause()
         super.onPause()
     }
 

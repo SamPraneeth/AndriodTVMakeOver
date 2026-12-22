@@ -202,6 +202,8 @@ The way launchers do it on Google TV is a small **Home button helper**: an acces
 
 The helper only sees when Google TV's home screen opens (it's limited to Google TV's home app), and it reads nothing on screen. It never covers Google TV's setup app, so setup and recovery screens always show. If TV Makeover crashes, the helper stands down for 5 minutes, so Home goes to Google TV instead of into a crash loop. Google TV's home shows for a moment before TV Makeover opens.
 
+**Pressing Home fast (round 7 fix).** Pressing Home two or more times quickly used to leave the TV on Google home: the helper skipped any press within 1.5 seconds of the last one and never looked again. Now it skips only repeats within 0.6 seconds, and 0.7 seconds after Google home shows it looks again: if TV Makeover hasn't come forward since, it opens it (at most twice more, within 2 seconds). At most 8 opens in 10 seconds, so it can't fight Google home in a loop. If TV Makeover came forward and you then opened another app, it leaves you there. The helper can't see other apps (it only watches Google TV's home), so if you press Home and then a remote's app button within about a second, before TV Makeover appears, it may still bring TV Makeover forward.
+
 ### Safe path, one step at a time
 
 Keep **USB debugging** on the whole time (on this TV that's the Developer options switch; ADB still connects over Wi-Fi), and keep the Mac on the same Wi-Fi.
