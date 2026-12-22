@@ -178,6 +178,16 @@ private fun HelperStatusLines(enabledOnTv: Boolean, paused: Boolean) {
     }
     Column(Modifier.padding(start = 6.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         lines.forEach { T(it, 11.sp, color = Tokens.TextSecondary, maxLines = 2) }
+        // On in Accessibility but not running after a few seconds: on TCL TVs this
+        // was the TV blocking TV Makeover from starting on its own (auto start).
+        if (enabledOnTv && !HelperStatus.connected && tick >= NOT_RUNNING_AFTER_S) {
+            T(
+                "The helper is on but not running. The TV may be blocking TV Makeover from starting on its own. " +
+                    "From the Mac: adb shell cmd appops set com.sampraneeth.tvmakeover APP_AUTO_START allow, then turn the helper off and on in Accessibility. " +
+                    "Details: \"If Home doesn't open TV Makeover\" in docs/launcher-mvp.md.",
+                11.sp, color = Tokens.Amber, maxLines = 5,
+            )
+        }
     }
 }
 
@@ -303,3 +313,5 @@ fun QrCode(text: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** Seconds on this page before "on but not running" counts (the helper takes a moment to start). */
+private const val NOT_RUNNING_AFTER_S = 3
