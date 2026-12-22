@@ -9,7 +9,10 @@
 #
 # Options:
 #   --apply                 Run the commands. Without this, it's a dry run.
-#   --home                  Make Google TV's home screen the home launcher again.
+#   --home                  Make Google TV's home screen the home launcher again:
+#                           turns Google TV setup (setupwraith) and home (launcherx)
+#                           back on, turns off TV Makeover's Home button helper,
+#                           sets Google TV as home and presses Home.
 #   --home-component C      Use this launcher component (package/activity) for --home,
 #                           for example the "Current home launcher" line of a scan file.
 #                           Without it, the script asks the TV for Google TV's home activity.
@@ -25,9 +28,16 @@
 set -u
 
 GOOGLE_HOME_PKG="com.google.android.apps.tv.launcherx"
+# Google TV's setup app. It also holds a fallback home screen; if it was turned
+# off, Google TV can boot to a blank screen, so --home always turns it back on.
+GOOGLE_SETUP_PKG="com.google.android.tungsten.setupwraith"
+# TV Makeover's Home button helper (an accessibility service). --home turns it off,
+# so Home goes to Google TV again. Other accessibility services are left as they are.
+HELPER="com.sampraneeth.tvmakeover/com.sampraneeth.tvmakeover.system.HomeButtonService"
+HELPER_SHORT="com.sampraneeth.tvmakeover/.system.HomeButtonService"
 
 usage() {
-  sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -198,7 +208,35 @@ for pkg in $PACKAGES; do
   echo
 done
 
+# Remove TV Makeover's helper from the enabled accessibility services, keeping any others.
+helper_off() {
+  echo "TV Makeover Home button helper"
+  if [ "$CONNECTED" -ne 1 ]; then
+    echo "  (if it's on: removed from the TV's enabled accessibility services, others kept)"
+    return
+  fi
+  current="$(tv settings get secure enabled_accessibility_services)"
+  case "$current" in
+    *tvmakeover*) ;;
+    *)
+      echo "  (already off)"
+      return
+      ;;
+  esac
+  kept="$(printf '%s' "$current" | tr ':' '\n' | grep -v -x -e "$HELPER" -e "$HELPER_SHORT" | grep -v '^$' | paste -s -d ':' -)"
+  if [ -z "$kept" ]; then
+    step settings delete secure enabled_accessibility_services
+  else
+    step settings put secure enabled_accessibility_services "$kept"
+  fi
+}
+
 if [ "$HOME_RESTORE" -eq 1 ]; then
+  echo "Google TV setup"
+  restore_pkg "$GOOGLE_SETUP_PKG"
+  echo
+  helper_off
+  echo
   echo "Google TV home screen"
   restore_pkg "$GOOGLE_HOME_PKG"
   if [ -z "$HOME_COMPONENT" ] && [ "$CONNECTED" -eq 1 ]; then
