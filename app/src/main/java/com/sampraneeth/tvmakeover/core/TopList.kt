@@ -184,10 +184,11 @@ object TopList {
      * score and enough votes, best first (ties: more votes first), at most 50.
      * Last 12 months: every title, best score first, ones without a score last.
      */
-    fun select(titles: List<Title>, choice: YearChoice, currentYear: Int, source: GenreSource, language: String? = null): List<Title> {
+    /** [alsoKeys]: titles with an audio track in [language] (from the saved audio list), kept though made in another language. */
+    fun select(titles: List<Title>, choice: YearChoice, currentYear: Int, source: GenreSource, language: String? = null, alsoKeys: Set<String> = emptySet()): List<Title> {
         val inGenre = titles.distinctBy { it.key }
             .filter { matchesGenre(it, source) }
-            .filter { language == null || it.language == language }
+            .filter { language == null || it.language == language || it.key in alsoKeys }
         if (choice == YearChoice.Last12) return GenreBrowse.sort(inGenre).take(MAX)
         val floor = minVotes(choice, currentYear, language)
         return inGenre

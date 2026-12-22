@@ -13,6 +13,24 @@ object Http {
     fun text(url: String, timeoutMs: Int = 8_000, headers: Map<String, String> = emptyMap()): String? =
         bytes(url, timeoutMs, headers)?.toString(Charsets.UTF_8)
 
+    /** HTTP status and body (null body on failure). Status 0 means no answer at all. */
+    data class Answer(val status: Int, val body: String?)
+
+    fun fetch(url: String, timeoutMs: Int = 8_000, headers: Map<String, String> = emptyMap()): Answer = runCatching {
+        require(url.startsWith("https://"))
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = timeoutMs
+        c.readTimeout = timeoutMs
+        headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
+        val code = c.responseCode
+        if (code !in 200..299) {
+            runCatching { c.errorStream?.use { it.readBytes() } }
+            return Answer(code, null)
+        }
+        val text = c.inputStream.use { it.readBytes() }.takeIf { it.size <= MAX_BYTES }?.toString(Charsets.UTF_8)
+        Answer(code, text)
+    }.getOrDefault(Answer(0, null))
+
     fun bytes(url: String, timeoutMs: Int = 8_000, headers: Map<String, String> = emptyMap()): ByteArray? = runCatching {
         require(url.startsWith("https://"))
         val c = URL(url).openConnection() as HttpURLConnection

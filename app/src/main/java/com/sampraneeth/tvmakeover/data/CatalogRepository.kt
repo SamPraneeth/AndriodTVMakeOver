@@ -3,6 +3,10 @@ package com.sampraneeth.tvmakeover.data
 import android.content.Context
 import com.sampraneeth.tvmakeover.BuildConfig
 import com.sampraneeth.tvmakeover.core.CacheRule
+import com.sampraneeth.tvmakeover.core.DeepLinks
+import com.sampraneeth.tvmakeover.core.VpnCountry
+import com.sampraneeth.tvmakeover.core.AudioIndexState
+import com.sampraneeth.tvmakeover.core.AudioIndex
 import com.sampraneeth.tvmakeover.core.CatalogUrls
 import com.sampraneeth.tvmakeover.core.GenreBrowse
 import com.sampraneeth.tvmakeover.core.GenreEntry
@@ -163,6 +167,10 @@ class CatalogRepository private constructor(private val context: Context) {
             }
             val r = reply ?: OmdbReply(ScoreOutcome.NotOnImdb, null)
             val full = title.copy(
+                posterPath = title.posterPath ?: d.posterPath,
+                backdropPath = title.backdropPath ?: d.backdropPath,
+                overview = title.overview.ifBlank { d.overview.orEmpty() },
+                genres = title.genres.ifEmpty { d.genres },
                 runtime = d.runtime,
                 imdbId = imdbId,
                 offers = d.offers,
@@ -298,7 +306,8 @@ class CatalogRepository private constructor(private val context: Context) {
             val kept = parsed.filterKeys { it in keepRegions }
             // What the API said, per country and service (no key in it), to check dub data on the TV.
             runCatching {
-                android.util.Log.i(LOG_TAG, "audio ${title.key} ${title.name}: " + kept.entries.joinToString("; ") { (c, ls) -> c + " " + ls.joinToString(", ") { "${it.serviceName}=" + it.audios.joinToString("/") } })
+                // Each entry on its own line part, so a second Prime entry with a dub shows up.
+                android.util.Log.i(LOG_TAG, "audio ${title.key} ${title.name}: " + DeepLinks.logLine(kept))
             }
             writeAtomic(file, "${now()}\n" + StreamJson.encode(kept))
             linkMemory[key] = kept
@@ -354,7 +363,18 @@ class CatalogRepository private constructor(private val context: Context) {
             YearChoice.AllTime -> WEEK_MS
         }
         val saved = readTimed(file)?.takeIf { it.second.isNotEmpty() && CacheRule.fresh(it.first, now(), ttl) }?.second
-        val candidates = saved ?: fetchCandidates(source, kind.kind, choice, today, language).also { if (it.isNotEmpty()) writeTimed(file, it) }
+        val fetched = saved ?: fetchCandidates(source, kind.kind, choice, today, language).also { if (it.isNotEmpty()) writeTimed(file, it) }
+        // Picking a language also brings titles made in another language that have
+        // an audio track in it, from the saved audio list (no new lookups for the list).
+        val audioName = TopList.languages.firstOrNull { it.code == language }?.label
+        val extras = if (audioName == null) emptyList() else {
+            AudioIndex.withAudio(audioIndex(), audioName, kind.kind)
+                .filter { it.language != language && AudioIndex.inGenre(it, genre) && AudioIndex.inYears(it, choice, today.year) }
+                .take(AudioIndex.MAX_EXTRA)
+                .map { e -> Title(e.tmdbId, e.kind, e.title, e.year, emptyList(), "", e.language, null, null) }
+        }
+        val candidates = (fetched + extras).distinctBy { it.key }
+        val extraKeys = extras.map { it.key }.toSet()
         coroutineScope {
             val done = java.util.concurrent.atomic.AtomicInteger(0)
             onProgress(0, candidates.size)
@@ -363,7 +383,7 @@ class CatalogRepository private constructor(private val context: Context) {
             }.awaitAll()
             val outcomes = enriched.groupingBy { if (it.scores?.imdb != null) ScoreOutcome.Scored else missFor(it.key)?.outcome ?: ScoreOutcome.LookupFailed }.eachCount()
             runCatching { android.util.Log.i(LOG_TAG, "genre ${genre.name} ${kind.name} $choiceKey ${language ?: "any"}: ${enriched.size} candidates, $outcomes") }
-            val shown = TopList.select(enriched, choice, today.year, source, language)
+            val shown = TopList.select(enriched, choice, today.year, source, language, extraKeys)
             GenreList(shown, limitHit = (outcomes[ScoreOutcome.DailyLimit] ?: 0) > 0, source = source)
         }
     }
@@ -387,6 +407,82 @@ class CatalogRepository private constructor(private val context: Context) {
                 async { get(urls.discoverTop(kind, source.tmdbIds, q.language, year, q.minTmdbVotes, q.page, today.toString())).take(q.take) }
             }.awaitAll().flatten().distinctBy { it.key }
         }
+    }
+
+    // ---- saved audio list (which titles in India have which audio tracks) ----
+
+    private val indexLock = Mutex()
+    private var indexJob: Job? = null
+    @Volatile private var indexState: AudioIndexState? = null
+    private val indexFile get() = File(dir, "audio-index.json")
+
+    private fun month(): String = java.time.YearMonth.now().toString().replace("-", "")
+    private fun previousMonth(): String = java.time.YearMonth.now().minusMonths(1).toString().replace("-", "")
+
+    /** The saved audio list (read from the TV once, then kept in memory). */
+    fun audioIndex(): AudioIndexState = indexState ?: AudioIndex.decode(runCatching { indexFile.takeIf { it.exists() }?.readText() }.getOrNull(), month()).also { indexState = it }
+
+    /** "Telugu audio on Prime Video, India" for a title made in another language, or null. */
+    fun audioMark(t: Title, audioLanguage: String): String? {
+        if (TopList.languages.firstOrNull { it.label == audioLanguage }?.code == t.language) return null
+        return AudioIndex.mark(audioIndex().entries[t.key], audioLanguage, region) { VpnCountry.name(it) }
+    }
+
+    fun audioIndexProgress(audioLanguage: String): String =
+        if (!hasStreamingKey) "Audio list: off (no Streaming Availability key)." else AudioIndex.progress(audioIndex(), audioLanguage) { SimpleDateFormat("MMM d, HH:mm", Locale.US).format(Date(it)) }
+
+    /**
+     * Walks a few more pages of the audio list in the background: at most
+     * [AudioIndex.DAILY_PAGES] a day and [AudioIndex.MONTHLY_PAGES] a month,
+     * inside the 900-a-month cap shared with Details. Each page is saved as it
+     * arrives. A refusal from the API (HTTP 429) stops for the day; the third in
+     * a month pauses until next month.
+     */
+    fun startAudioIndex() {
+        if (!hasStreamingKey) return
+        synchronized(this) {
+            if (indexJob?.isActive == true) return
+            indexJob = background.launch { runAudioIndex() }
+        }
+    }
+
+    private suspend fun runAudioIndex() = indexLock.withLock {
+        var state = AudioIndex.forMonth(audioIndex(), month(), previousMonth())
+        if (state !== indexState) saveIndex(state)
+        if (state.pausedMonth == state.month) return@withLock
+        repeat(AudioIndex.DAILY_PAGES) {
+            val slot = AudioIndex.next(state) ?: return@withLock
+            if (!takeIndexBudget()) return@withLock
+            if (!takeStreamingBudget()) return@withLock
+            val answer = Http.fetch(AudioIndex.searchUrl(slot), timeoutMs = 15_000, headers = mapOf("X-API-Key" to streamingKey))
+            if (answer.status == 429) {
+                state = AudioIndex.refused(state)
+                saveIndex(state)
+                runCatching { android.util.Log.i(LOG_TAG, "audio list: refused by the API (${state.refusals} this month)") }
+                return@withLock
+            }
+            val page = answer.body?.let { AudioIndex.parsePage(it, slot, state.month) } ?: return@withLock
+            state = AudioIndex.merge(state, slot, page, now())
+            saveIndex(state)
+            delay(1_500)
+        }
+    }
+
+    private fun saveIndex(state: AudioIndexState) {
+        indexState = state
+        writeAtomic(indexFile, AudioIndex.encode(state))
+    }
+
+    /** The list's own daily and monthly page counts (on top of the shared monthly cap). */
+    private fun takeIndexBudget(): Boolean = synchronized(prefs) {
+        val day = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+        val m = month()
+        val dayUsed = if (prefs.getString("index_day", "") == day) prefs.getInt("index_day_used", 0) else 0
+        val monthUsed = if (prefs.getString("index_month", "") == m) prefs.getInt("index_month_used", 0) else 0
+        if (dayUsed >= AudioIndex.DAILY_PAGES || monthUsed >= AudioIndex.MONTHLY_PAGES) return false
+        prefs.edit().putString("index_day", day).putInt("index_day_used", dayUsed + 1)
+            .putString("index_month", m).putInt("index_month_used", monthUsed + 1).apply()
+        true
     }
 
     /** Once after Australia and New Zealand were added: the saved pool gets their where-to-watch (TMDB only). */

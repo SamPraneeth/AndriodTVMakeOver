@@ -20,7 +20,23 @@ Status: **round 9** (Refresh icon, editable apps row, Play Store tile, By year, 
 **Details**
 - **Audio from every country and service**, not just one: "Telugu audio: Prime Video (India), JioHotstar (India)", then all audio languages, then subtitles. Before, Details read only the first service in the TV's own country, which is why Aavesham showed only "Malayalam" on Prime Video. Settings → **My language** (Telugu to start) sets which language comes first. `adb logcat -s TVMakeover` prints every country, service and audio track the Streaming Availability API returned for a title.
 
-**Telugu audio in lists (not built yet).** Showing every title with Telugu audio in the language filter needs a saved index from the Streaming Availability API's search (20 titles a page, India's catalogs, with each title's audio tracks). It isn't built in this round; see the round 9 report for the plan and the lookups it would use.
+**Telugu audio in lists.** With a language picked in By genre or By year, the list now also shows titles made in another language that have an audio track in it (Aavesham in Telugu, for example), sorted by IMDb score with the rest. The strip under a poster says where: "Telugu audio: Prime Video (US, no VPN)". This needs the Streaming Availability key; with no key, lists stay as before.
+
+How the list fills:
+
+- The launcher keeps its own list of which titles have which audio tracks, from the Streaming Availability API's filter search (20 titles a page, each with its audio tracks). It walks the US catalogs first (what plays at home with no VPN), then India's: Malayalam, Tamil, Hindi and Kannada movies in the US; those plus English in India; then series. Most popular first.
+- Malayalam and Tamil movies in the US come first, so the first day covers the dubs most likely to have Telugu audio.
+- 30 pages a day, at most 300 a month, inside the 900-a-month cap that Details uses too. A full walk is 240 pages, so about 8 days, fewer when a catalog runs out of pages. Each new month it walks again.
+- Pages are saved on the TV as they arrive (`audio-index.json` in the app's files), so a restart picks up where it stopped.
+- If the API refuses (HTTP 429), the list stops for the day; the third refusal in a month pauses it until next month. Details lookups keep their own room.
+- A language list adds at most 60 titles from this list, so new OMDb score lookups stay well inside 900 a day.
+- Settings, under My language, shows how far it got: pages done, titles found with your language, last update.
+
+**Several entries for one service.** Prime Video can list one title more than once in a country (the original and a dub). The launcher now reads every entry, combines their audio tracks, and when one entry has your language, pressing that service opens that entry. Whether the API returns those separate dub entries isn't known yet; see "Check on the TV" below.
+
+**Look for Telugu on Prime Video.** When no service lists your language for a title, Details shows a second button that asks the service's app to search for the title plus your language. It's a search, not a promise. Whether Prime Video's TV app takes a search request isn't confirmed; if it doesn't, the button just opens the app.
+
+**Check on the TV.** Open Aavesham and K.G.F: Chapter 2 in Details, then run `adb logcat -s TVMakeover`. A line starting `audio movie:` lists each entry on its own, like `US prime[subscription] audios=Malayalam ...`. If Prime Video shows only one entry with no Telugu, the API doesn't have the Telugu versions, and the audio list will miss titles like these.
 
 ### Your steps for round 9 (from the Mac, after your yes)
 
