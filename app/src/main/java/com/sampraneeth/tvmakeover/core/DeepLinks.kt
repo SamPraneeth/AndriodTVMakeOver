@@ -92,14 +92,40 @@ object DeepLinks {
 
     fun serviceIdFor(providerId: Int): String? = serviceIds[providerId]
 
-    /** The link for the service that was pressed, in that country: by id, then by name. */
-    fun find(links: Map<String, List<StreamLink>>, region: String, offer: WatchOffer): StreamLink? {
+    /**
+     * The link for the service that was pressed, in that country: by id, then by name.
+     * A service can list one title more than once in a country (Prime Video may have
+     * the original and a dub as separate entries). Then the entry with
+     * [preferredAudio] wins, so pressing it opens the dubbed one.
+     */
+    fun find(links: Map<String, List<StreamLink>>, region: String, offer: WatchOffer, preferredAudio: String? = null): StreamLink? {
         val list = links[region.uppercase(Locale.US)].orEmpty()
         val id = serviceIdFor(offer.providerId)
-        if (id != null) list.firstOrNull { it.serviceId == id }?.let { return it }
         val name = simple(offer.providerName)
-        return list.firstOrNull { val n = simple(it.serviceName); n.isNotEmpty() && (n.contains(name) || name.contains(n)) }
+        val matches = list.filter { it.serviceId == id }.ifEmpty {
+            list.filter { val n = simple(it.serviceName); n.isNotEmpty() && (n.contains(name) || name.contains(n)) }
+        }
+        return pick(matches, preferredAudio)
     }
+
+    /** Of one service's entries, the first with [preferredAudio], else the first. */
+    fun pick(entries: List<StreamLink>, preferredAudio: String?): StreamLink? =
+        entries.firstOrNull { e -> preferredAudio != null && e.audios.any { it.equals(preferredAudio, ignoreCase = true) } } ?: entries.firstOrNull()
+
+    /**
+     * True when no service in any country lists [language] audio for a title made
+     * in another language. Details then offers to search the service's app for the
+     * title plus the language, worded as a search, since a dub may still be there.
+     */
+    fun needsSearch(links: Map<String, List<StreamLink>>, language: String?, originalLanguage: String?): Boolean =
+        language != null && !language.equals(originalLanguage, ignoreCase = true) &&
+            links.values.none { ls -> ls.any { l -> l.audios.any { it.equals(language, ignoreCase = true) } } }
+
+    /** Every entry on its own, for the log: "IN prime[subscription] audios=Malayalam subs=English link=…/detail/X". */
+    fun logLine(links: Map<String, List<StreamLink>>): String =
+        links.entries.joinToString("; ") { (c, ls) ->
+            ls.joinToString("; ") { l -> "$c ${l.serviceId}[${l.type}] audios=${l.audios.joinToString("/")} subs=${l.subtitles.take(4).joinToString("/")} link=…${l.link.takeLast(32)}" }
+        }
 
     /** "Audio on Netflix: English, Hindi · Subtitles: English" from what the service lists. */
     fun languageLine(link: StreamLink): String? {

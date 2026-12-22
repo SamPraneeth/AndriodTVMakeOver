@@ -45,6 +45,7 @@ import com.sampraneeth.tvmakeover.core.Providers
 import com.sampraneeth.tvmakeover.core.Ratings
 import com.sampraneeth.tvmakeover.core.Title
 import com.sampraneeth.tvmakeover.system.MyLanguage
+import com.sampraneeth.tvmakeover.system.SystemActions
 import com.sampraneeth.tvmakeover.core.VpnCountry
 import com.sampraneeth.tvmakeover.core.Regions
 import com.sampraneeth.tvmakeover.data.CatalogRepository
@@ -62,7 +63,8 @@ fun DetailsScreen(start: Title, region: String, repo: CatalogRepository, onBack:
     val back = remember { FocusRequester() }
     val openOffer = rememberOfferOpener()
     // Deep links and audio/subtitle languages, fetched once per title (cached for a week).
-    val links by produceState(emptyMap<String, List<StreamLink>>(), start.key) { value = repo.streamLinks(start) }
+    var linksReady by remember(start.key) { mutableStateOf(false) }
+    val links by produceState(emptyMap<String, List<StreamLink>>(), start.key) { value = repo.streamLinks(start); linksReady = true }
     LaunchedEffect(start.key) {
         repeat(3) {
             withFrameNanos { }
@@ -87,7 +89,7 @@ fun DetailsScreen(start: Title, region: String, repo: CatalogRepository, onBack:
                     // Audio from every country and service, the owner's language first with where it's offered.
                     val myLanguage = remember { MyLanguage.get(context) }
                     val audioLines = remember(links) {
-                        DeepLinks.audioLines(links, myLanguage, Regions.shown + region) { c -> VpnCountry.name(c) }
+                        DeepLinks.audioLines(links, myLanguage, Regions.shown + region) { c -> VpnCountry.name(c) + if (c == region) ", no VPN" else "" }
                     }
                     val langLine = audioLines.takeIf { it.isNotEmpty() }
                     if (langLine != null) {
@@ -112,7 +114,18 @@ fun DetailsScreen(start: Title, region: String, repo: CatalogRepository, onBack:
             Gap(16.dp)
             val offer = (title.offers[region] ?: title.offers["US"]).orEmpty().firstOrNull { Providers.forId(it.providerId)?.packageName != null }
             if (offer != null) {
-                PillButton("Open in ${Providers.app(offer).name}", null, white = true) { openOffer(title, offer, region) }
+                val myLanguage = remember { MyLanguage.get(context) }
+                // No service lists my language: offer the app's own search, worded as a search.
+                val search = DeepLinks.needsSearch(links, myLanguage, Languages.name(title.language))
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    PillButton("Open in ${Providers.app(offer).name}", null, white = true) { openOffer(title, offer, region) }
+                    val pkg = Providers.forId(offer.providerId)?.packageName
+                    if (search && linksReady && pkg != null) {
+                        PillButton("Look for $myLanguage on ${Providers.app(offer).name}", null) {
+                            SystemActions.searchInApp(context, pkg, "${title.name} $myLanguage")
+                        }
+                    }
+                }
                 Gap(16.dp)
             }
         }

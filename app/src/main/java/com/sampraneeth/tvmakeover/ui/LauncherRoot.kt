@@ -123,7 +123,13 @@ private fun Launcher(repo: AppRepository, catalog: CatalogRepository, resumed: S
     // VPN line and Continue watching: looked at again each time the launcher comes to the front.
     val appContext = LocalContext.current.applicationContext
     val isResumed = resumed.value
-    LaunchedEffect(isResumed) { if (isResumed) VpnWatcher.start(appContext) }
+    LaunchedEffect(isResumed) {
+        if (isResumed) {
+            VpnWatcher.start(appContext)
+            // A few more pages of the saved audio list, if today's and this month's allowance has room.
+            catalog.startAudioIndex()
+        }
+    }
     val vpn by VpnWatcher.state.collectAsState()
     val watchNext by produceState(emptyList<WatchNextItem>(), isResumed, freshStart) {
         if (isResumed) value = withContext(Dispatchers.IO) { WatchNextReader.load(appContext) }

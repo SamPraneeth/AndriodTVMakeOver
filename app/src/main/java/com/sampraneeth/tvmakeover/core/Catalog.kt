@@ -41,6 +41,11 @@ data class TitleDetails(
     val imdbId: String?,
     val offers: Map<String, List<WatchOffer>>,
     val spokenLanguages: List<String> = emptyList(),
+    /** For titles that came without them (from the saved audio list). */
+    val posterPath: String? = null,
+    val backdropPath: String? = null,
+    val overview: String? = null,
+    val genres: List<String> = emptyList(),
 )
 
 object Genres {
@@ -128,7 +133,8 @@ object TmdbJson {
                 l.str("english_name") ?: Languages.name(l.optString("iso_639_1"))
             }
         }.orEmpty().distinct()
-        TitleDetails(runtime, imdb?.takeIf { CatalogUrls.isImdbId(it) }, offers, spoken)
+        val genres = o.optJSONArray("genres")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optInt("id")?.let { id -> Genres.name(id) } } }.orEmpty()
+        TitleDetails(runtime, imdb?.takeIf { CatalogUrls.isImdbId(it) }, offers, spoken, o.str("poster_path"), o.str("backdrop_path"), o.str("overview"), genres.distinct())
     }.getOrDefault(TitleDetails(null, null, emptyMap()))
 
     private fun JSONObject.str(name: String): String? =

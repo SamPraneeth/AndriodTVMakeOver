@@ -31,6 +31,16 @@ object SystemActions {
         return start(context, intent, quiet = true)
     }
 
+    /**
+     * Asks the app to search for [query] (Android's standard search intent).
+     * Whether Prime Video's TV app takes it is unconfirmed; when no activity
+     * answers, the app just opens.
+     */
+    fun searchInApp(context: Context, packageName: String, query: String): Boolean {
+        val intent = Intent(Intent.ACTION_SEARCH).setPackage(packageName).putExtra(android.app.SearchManager.QUERY, query)
+        return start(context, intent, quiet = true) || launchApp(context, packageName)
+    }
+
     fun switchInput(context: Context, inputId: String): Boolean =
         start(context, Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(inputId)))
 

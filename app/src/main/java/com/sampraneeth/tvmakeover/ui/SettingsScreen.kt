@@ -347,6 +347,7 @@ private fun VpnCountryRow() {
 @Composable
 private fun MyLanguageRow() {
     val context = LocalContext.current
+    val catalog = LocalCatalog.current
     var lang by remember { mutableStateOf(MyLanguage.get(context)) }
     Row(
         Modifier.fillMaxWidth().tvFocus(12.dp, lift = LIFT_ROW) { lang = MyLanguage.next(context) }.padding(horizontal = 6.dp, vertical = 6.dp),
@@ -355,6 +356,7 @@ private fun MyLanguageRow() {
         Column(Modifier.weight(1f)) {
             T("My language: $lang", 15.sp, weight = FontWeight.SemiBold)
             T("Listed first in audio on Details, with the services that have it. OK changes it.", 13.sp, color = Tokens.TextSecondary, maxLines = 2)
+            if (catalog != null) T(remember(lang) { catalog.audioIndexProgress(lang) }, 12.sp, color = Tokens.TextSecondary, maxLines = 3)
         }
     }
 }

@@ -11,6 +11,7 @@ import com.sampraneeth.tvmakeover.core.Providers
 import com.sampraneeth.tvmakeover.core.Title
 import com.sampraneeth.tvmakeover.core.WatchOffer
 import com.sampraneeth.tvmakeover.data.CatalogRepository
+import com.sampraneeth.tvmakeover.system.MyLanguage
 import com.sampraneeth.tvmakeover.system.SystemActions
 import kotlinx.coroutines.launch
 
@@ -28,7 +29,8 @@ fun rememberOfferOpener(): (Title, WatchOffer, String) -> Unit {
     return { title, offer, region ->
         scope.launch {
             val links = catalog?.streamLinks(title).orEmpty()
-            val link = DeepLinks.find(links, region, offer)
+            // If the service lists a dub separately, open the entry in my language.
+            val link = DeepLinks.find(links, region, offer, MyLanguage.get(context))
             val pkg = Providers.forId(offer.providerId)?.packageName
             val opened = link != null && pkg != null && SystemActions.openDeepLink(context, link.link, pkg)
             if (!opened) openApp(context, offer)

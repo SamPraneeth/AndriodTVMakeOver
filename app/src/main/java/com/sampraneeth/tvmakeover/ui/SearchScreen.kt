@@ -494,7 +494,8 @@ private fun GenreBrowser(state: SearchState, repo: CatalogRepository, modifier: 
                     loading -> StripPlaceholder()
                     list.isNotEmpty() -> {
                         val i = state.genreAt.coerceIn(0, list.lastIndex)
-                        FocusStrip(list[i], i, list.size, repo)
+                        val mark = state.language.code?.let { repo.audioMark(list[i], state.language.label) }
+                        FocusStrip(list[i], i, list.size, repo, mark)
                     }
                 }
             }
@@ -554,7 +555,7 @@ private fun GenrePoster(t: Title, region: String, focusRequester: FocusRequester
 
 /** The focused title, from what's already loaded: no lookups here. */
 @Composable
-private fun FocusStrip(t: Title, index: Int, count: Int, repo: CatalogRepository) {
+private fun FocusStrip(t: Title, index: Int, count: Int, repo: CatalogRepository, audioMark: String? = null) {
     Column(Modifier.fillMaxWidth().height(STRIP_H)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.14f)))
         Gap(9.dp)
@@ -562,7 +563,7 @@ private fun FocusStrip(t: Title, index: Int, count: Int, repo: CatalogRepository
             // A long name gets "..." and the year, kind and language stay visible.
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 T(t.name, 21.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
-                T(listOfNotNull(t.year?.toString(), t.kindLabel, Languages.name(t.language)).joinToString("   "), 14.sp, color = Tokens.TextSecondary)
+                T(listOfNotNull(t.year?.toString(), t.kindLabel, Languages.name(t.language), audioMark).joinToString("   "), 14.sp, color = if (audioMark != null) Tokens.Text else Tokens.TextSecondary)
             }
             T("${index + 1} of $count", 14.sp, color = Tokens.TextSecondary)
         }
