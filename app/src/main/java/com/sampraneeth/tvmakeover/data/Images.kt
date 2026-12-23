@@ -23,8 +23,8 @@ import java.security.MessageDigest
  * so the next start shows them at once. Only TMDB image addresses are loaded.
  */
 object Images {
-    // Sized in bytes, so posters never take more than a small share of memory.
-    private val memory = object : LruCache<String, ImageBitmap>((Runtime.getRuntime().maxMemory() / 16).toInt().coerceAtLeast(8 shl 20)) {
+    // Sized in bytes: about 6 MB, some 55 posters (a screen shows up to 16); the rest come from the TV's disk.
+    private val memory = object : LruCache<String, ImageBitmap>(minOf(Runtime.getRuntime().maxMemory() / 16, 6L shl 20).toInt()) {
         override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 2
     }
     private val downloads = Semaphore(4)

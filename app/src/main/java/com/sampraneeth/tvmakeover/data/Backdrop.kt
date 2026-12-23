@@ -55,8 +55,10 @@ object BackdropRenderer {
         return Backdrop(sharp.asImageBitmap(), blurred.asImageBitmap())
     }
 
-    private const val W = 1280
-    private const val H = 720
+    // 960 x 540 (2 MB): the scenes are soft gradients, hills and small stars, drawn
+    // scaled up on the 1080p screen. 1280 x 720 took 3.7 MB.
+    private const val W = 960
+    private const val H = 540
     private const val SW = 320
     private const val SH = 180
 
