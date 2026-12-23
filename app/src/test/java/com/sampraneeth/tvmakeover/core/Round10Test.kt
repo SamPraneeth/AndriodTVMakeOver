@@ -249,4 +249,54 @@ class Round10Test {
         assertEquals("Netflix, India: rent", HoverText.chip("Netflix", "IN", Offer.Rent, "Telugu", false))
         assertEquals("Show A · in Netflix · 50% watched", HoverText.watchNext("Show A", "Netflix", 0.5f))
     }
+
+    // ---- 16. Continue watching from every app ----
+
+    private val day = 24L * 60 * 60 * 1000
+    private val now = 400 * day
+
+    @Test fun twentyFreshNetflixRowsStillLeaveRoomForPrime() {
+        val netflix = (1..20).map { WatchNextItem("Show $it", "netflix", null, null, now - it * 60_000L) }
+        val prime = listOf(WatchNextItem("Aavesham", "prime", null, null, now - 5 * day), WatchNextItem("KGF 2", "prime", null, null, now - 6 * day))
+        val r = WatchNextRows.arrange(netflix + prime, now)
+        assertEquals(WatchNextRows.MAX, r.items.size)
+        assertEquals("Show 1", r.items.first().title) // newest overall first
+        assertTrue(r.items.map { it.title }.containsAll(listOf("Aavesham", "KGF 2")))
+        assertEquals(listOf(20 to 10, 2 to 2), r.counts.map { it.shared to it.kept })
+        assertEquals("Netflix: 20 shared, 10 shown · Prime Video: 2 shared, 2 shown · YouTube: 0 shared",
+            WatchNextRows.countsLine(r.counts + WatchNextRows.AppCount("yt", 0, 0, emptyMap())) { mapOf("netflix" to "Netflix", "prime" to "Prime Video", "yt" to "YouTube").getValue(it) })
+    }
+
+    @Test fun finishedOldAndPromotionsAreHiddenButUndatedRowsStay() {
+        val rows = listOf(
+            WatchNextItem("Done", "a", null, null, now - day, positionMs = 96, durationMs = 100),
+            WatchNextItem("Old", "a", null, null, now - 91 * day),
+            WatchNextItem("Promo", "a", null, null, now - day, watchNextType = WatchNextRows.TYPE_NEW),
+            WatchNextItem("Later", "a", null, null, now - day, watchNextType = WatchNextRows.TYPE_WATCHLIST),
+            WatchNextItem("Hidden", "a", null, null, now - day, browsable = false),
+            WatchNextItem("Next ep", "a", null, null, now - 2 * day, watchNextType = 1),
+            WatchNextItem("No time", "a", null, null, 0L, positionMs = 0, durationMs = 0),
+            WatchNextItem("Recent", "a", null, null, now - day, positionMs = 50, durationMs = 100),
+        )
+        val r = WatchNextRows.arrange(rows, now)
+        assertEquals(listOf("Recent", "Next ep", "No time"), r.items.map { it.title }) // undated last
+        assertEquals(mapOf("finished" to 1, "older than 90 days" to 1, "promotion" to 2, "not browsable" to 1), r.counts.single().dropped)
+    }
+
+    @Test fun blankTitlesUseTheEpisodeThenTheAppName() {
+        val rows = listOf(
+            WatchNextItem(" ", "prime", null, null, now - day, episodeTitle = "Episode 3"),
+            WatchNextItem("", "yt", null, null, now - 2 * day),
+            WatchNextItem("", "unknown", null, null, now - 3 * day),
+        )
+        val r = WatchNextRows.arrange(rows, now) { if (it == "yt") "YouTube" else null }
+        assertEquals(listOf("Episode 3", "YouTube"), r.items.map { it.title })
+        assertEquals(mapOf("no name" to 1), r.counts.first { it.packageName == "unknown" }.dropped)
+    }
+
+    @Test fun oneAppOnly() {
+        val rows = (1..15).map { WatchNextItem("Show $it", "netflix", null, null, now - it * 1000L) }
+        val r = WatchNextRows.arrange(rows, now)
+        assertEquals((1..12).map { "Show $it" }, r.items.map { it.title })
+    }
 }

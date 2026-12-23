@@ -42,7 +42,7 @@ class Round9Test {
             WatchNextItem("Film B", "com.amazon.amazonvideo.livingroom", "https://x/b.jpg", null, 200, 30, 60),
             WatchNextItem(" ", "x", null, null, 999),
         )
-        val out = WatchNextRows.order(items)
+        val out = WatchNextRows.order(items, now = 1_000)
         assertEquals(listOf("show a", "Film B"), out.map { it.title })
         assertEquals(0.5f, out[1].progress)
         assertNull(out[0].progress)
