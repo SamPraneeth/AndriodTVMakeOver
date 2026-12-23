@@ -26,6 +26,17 @@ object WatchNextReader {
         private set
     @Volatile var lastCount = 0
         private set
+    /** Per app: rows shared and shown, for Settings and the log. */
+    @Volatile var lastCounts: List<WatchNextRows.AppCount> = emptyList()
+        private set
+
+    /** Video apps worth listing in Settings even when they share nothing. */
+    private val known = listOf("com.netflix.ninja", "com.amazon.amazonvideo.livingroom", "com.google.android.youtube.tv", "in.startv.hotstar")
+
+    fun appName(context: Context, pkg: String): String? = runCatching {
+        val pm = context.packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+    }.getOrNull()
 
     fun load(context: Context): List<WatchNextItem> {
         if (!granted(context)) {
@@ -41,6 +52,9 @@ object WatchNextReader {
             TvContract.WatchNextPrograms.COLUMN_LAST_ENGAGEMENT_TIME_UTC_MILLIS,
             TvContract.WatchNextPrograms.COLUMN_LAST_PLAYBACK_POSITION_MILLIS,
             TvContract.WatchNextPrograms.COLUMN_DURATION_MILLIS,
+            TvContract.WatchNextPrograms.COLUMN_WATCH_NEXT_TYPE,
+            TvContract.WatchNextPrograms.COLUMN_BROWSABLE,
+            TvContract.WatchNextPrograms.COLUMN_EPISODE_TITLE,
         )
         val items = ArrayList<WatchNextItem>()
         val read = runCatching {
@@ -54,11 +68,22 @@ object WatchNextReader {
                         lastEngagedAt = c.getLong(4),
                         positionMs = c.getLong(5),
                         durationMs = c.getLong(6),
+                        watchNextType = if (c.isNull(7)) null else c.getInt(7),
+                        browsable = c.isNull(8) || c.getInt(8) != 0,
+                        episodeTitle = c.getString(9),
                     )
                 }
             }
         }
-        val list = WatchNextRows.order(items)
+        val result = WatchNextRows.arrange(items, System.currentTimeMillis()) { appName(context, it) }
+        val list = result.items
+        // Apps that share nothing still get a line ("Prime Video: 0 shared"), if installed.
+        val counts = result.counts + known.filter { k -> result.counts.none { it.packageName == k } && appName(context, k) != null }
+            .map { WatchNextRows.AppCount(it, 0, 0, emptyMap()) }
+        lastCounts = counts
+        runCatching {
+            counts.forEach { c -> android.util.Log.i("TVMakeover", "continue watching: ${c.packageName} ${c.shared} shared, ${c.kept} shown, dropped ${c.dropped}") }
+        }
         lastCount = list.size
         lastStatus = WatchNextRows.status(true, read.isFailure, list.size)
         return list

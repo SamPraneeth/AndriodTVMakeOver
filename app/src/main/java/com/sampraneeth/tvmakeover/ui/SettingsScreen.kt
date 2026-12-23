@@ -438,6 +438,8 @@ private fun ContinueWatchingRow() {
     }
     Column(Modifier.fillMaxWidth().tvFocus(12.dp, lift = LIFT_ROW) {}.padding(horizontal = 6.dp, vertical = 6.dp)) {
         T(WatchNextRows.statusLine(status.first, status.second), 15.sp, weight = FontWeight.SemiBold, maxLines = 2)
+        val counts = remember(resumed) { WatchNextReader.lastCounts }
+        if (counts.isNotEmpty()) T(WatchNextRows.countsLine(counts) { WatchNextReader.appName(context, it) ?: it }, 12.sp, color = Tokens.TextSecondary, maxLines = 3)
         T(
             when (status.first) {
                 WatchNextStatus.NoPermission -> "From the Mac: adb shell pm grant com.sampraneeth.tvmakeover ${WatchNextReader.PERMISSION}"
