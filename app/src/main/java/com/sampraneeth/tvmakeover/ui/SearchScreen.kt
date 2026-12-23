@@ -1,6 +1,15 @@
 package com.sampraneeth.tvmakeover.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import com.sampraneeth.tvmakeover.core.TabInfo
+import com.sampraneeth.tvmakeover.core.HoverText
+import androidx.compose.ui.focus.FocusProperties
+import com.sampraneeth.tvmakeover.core.GridEdges
+import com.sampraneeth.tvmakeover.core.Wording
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -85,7 +94,7 @@ class SearchState {
     /** Movies or series; opens on Movies and stays when the genre or year changes. */
     var listKind by mutableStateOf(ListKind.Movies)
     /** The year chosen in By year. By genre always uses All time. */
-    var yearPick by mutableStateOf<YearChoice>(YearChoice.Year(java.time.LocalDate.now().year))
+    var yearPick by mutableStateOf<YearChoice>(YearChoice.Last12) // never an empty new year on January 1
     /** Original language or audio language; All languages to start. */
     var language by mutableStateOf(TopList.languages.first())
     /** True while the left list shows languages instead of genres or years. */
@@ -207,9 +216,34 @@ fun SearchScreen(state: SearchState, repo: CatalogRepository, focusKeys: Boolean
         onFocusDone()
     }
 
+    // The focused tab's info line, under the tabs, after a moment (no flicker passing over them).
+    var tabFocused by remember { mutableStateOf<String?>(null) }
+    var tabInfo by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(tabFocused) {
+        tabInfo = null
+        val t = tabFocused ?: return@LaunchedEffect
+        delay(TabInfo.DELAY_MS)
+        tabInfo = t
+    }
+    fun tabFocus(focused: Boolean, info: String) {
+        if (focused) tabFocused = info else if (tabFocused == info) tabFocused = null
+    }
     Column(Modifier.fillMaxSize().padding(start = Tokens.ContentStart, end = Tokens.ContentEnd, top = Tokens.ContentTop, bottom = Tokens.ContentBottom)) {
+        Box(Modifier.fillMaxWidth().padding(end = 140.dp).zIndex(5f)) {
+        // Drawn over the gap under the tabs, taking no space, so nothing on the page moves.
+        tabInfo?.let { info ->
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(y = 46.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xF00B1020))
+                    .padding(horizontal = 10.dp, vertical = 3.dp)
+                    .semantics { contentDescription = info },
+            ) { T(info, 14.sp, color = Tokens.TextSecondary, maxLines = 1) }
+        }
         Row(
-            Modifier.fillMaxWidth().padding(end = 140.dp).height(44.dp),
+            Modifier.fillMaxWidth().height(44.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Tokens.TileGap),
         ) {
@@ -246,22 +280,23 @@ fun SearchScreen(state: SearchState, repo: CatalogRepository, focusKeys: Boolean
             if (voice.available) {
                 MicButton { voice.listen() }
             }
-            PillButton("By name", null, white = state.mode == SearchMode.Name, focusRequester = state.nameTab) {
+            PillButton("By name", null, white = state.mode == SearchMode.Name, focusRequester = state.nameTab, onFocus = { tabFocus(it, TabInfo.BY_NAME) }) {
                 state.mode = SearchMode.Name
                 state.pickingLanguage = false
             }
-            PillButton("By genre", null, white = state.mode == SearchMode.Genre, focusRequester = state.genreTab) {
+            PillButton("By genre", null, white = state.mode == SearchMode.Genre, focusRequester = state.genreTab, onFocus = { tabFocus(it, TabInfo.BY_GENRE) }) {
                 state.mode = SearchMode.Genre
                 state.pickingLanguage = false
             }
-            PillButton("By year", null, white = state.mode == SearchMode.Year, focusRequester = state.yearTab) {
+            PillButton("By year", null, white = state.mode == SearchMode.Year, focusRequester = state.yearTab, onFocus = { tabFocus(it, TabInfo.BY_YEAR) }) {
                 state.mode = SearchMode.Year
                 state.pickingLanguage = false
             }
         }
+        }
         Gap(14.dp)
         if (state.mode != SearchMode.Name) {
-            GenreBrowser(state, repo, Modifier.fillMaxWidth().weight(1f), onOpen)
+            GenreBrowser(state, repo, Modifier.fillMaxWidth().weight(1f), onOpen, onLanguageFocus = { tabFocus(it, TabInfo.LANGUAGE) })
             return@Column
         }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(Tokens.TileGap)) {
@@ -269,13 +304,7 @@ fun SearchScreen(state: SearchState, repo: CatalogRepository, focusKeys: Boolean
                 Keyboard(state)
                 Gap(12.dp)
                 T(
-                    when {
-                        !repo.hasKeys -> "Searching sample titles. Add your free TMDB and OMDb keys for real ones."
-                        state.searching -> "Searching"
-                        SearchText.ready(state.query) && state.results.isEmpty() -> "Nothing found"
-                        state.results.isNotEmpty() -> "Results"
-                        else -> "Type two letters or more"
-                    },
+                    Wording.search(repo.hasKeys, state.searching, SearchText.ready(state.query), state.results.size, online = state.searching || repo.online()),
                     14.sp, color = Tokens.TextSecondary,
                 )
                 LazyColumn(
@@ -336,6 +365,7 @@ private fun ResultRow(t: Title, focusRequester: FocusRequester, onFocus: () -> U
     Row(
         Modifier
             .fillMaxWidth()
+            .hoverInfo(HoverText.title(t))
             .tvFocus(12.dp, lift = LIFT_ROW, focusRequester = focusRequester, onFocus = { if (it) onFocus() }, onClick = onClick)
             .clip(RoundedCornerShape(12.dp))
             .background(Color.White.copy(alpha = 0.05f))
@@ -365,13 +395,8 @@ private fun Preview(start: Title, repo: CatalogRepository, onOpen: (Title) -> Un
                 T(t.name, 22.sp, weight = FontWeight.Bold, maxLines = 2)
                 T(metaLine(t).joinToString("   "), 14.sp, color = Tokens.TextSecondary)
                 LanguageLines(t, size = 12)
-                val scores = t.scores
-                if (scores != null) {
-                    val badges = Ratings.badges(scores, Place.Hero)
-                    badges.chunked(2).forEach { pair ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { pair.forEach { RatingBadge(it) } }
-                    }
-                }
+                // Wraps instead of cutting a badge, as on Details.
+                ScoreBadges(t)
             }
         }
         T(t.overview, 14.sp, maxLines = 3)
@@ -386,8 +411,9 @@ private fun Preview(start: Title, repo: CatalogRepository, onOpen: (Title) -> Un
     }
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun GenreBrowser(state: SearchState, repo: CatalogRepository, modifier: Modifier, onOpen: (Title) -> Unit) {
+private fun GenreBrowser(state: SearchState, repo: CatalogRepository, modifier: Modifier, onOpen: (Title) -> Unit, onLanguageFocus: (Boolean) -> Unit = {}) {
     val currentYear = remember { java.time.LocalDate.now().year }
     val byYear = state.mode == SearchMode.Year
     // Back while choosing a language closes the language list instead of leaving Search.
@@ -457,16 +483,18 @@ private fun GenreBrowser(state: SearchState, repo: CatalogRepository, modifier: 
                 val text = if (g == null) {
                     "Pick a genre, or All genres, for the top titles by IMDb score."
                 } else {
-                    val head = TopList.header(g, state.listKind, state.year, loading, state.genreDone, state.genreTotal, list.size, repo.hasKeys, state.genreLimitHit, currentYear, state.language)
+                    val head = TopList.header(g, state.listKind, state.year, loading, state.genreDone, state.genreTotal, list.size, repo.hasKeys, state.genreLimitHit, currentYear, state.language, online = loading || list.isNotEmpty() || repo.online())
                     val note = if (loading) null else TopList.sourceNote(g, state.listKind, state.genreSource ?: TopList.source(g, state.listKind.kind))
                     listOfNotNull(head, note).joinToString(" ")
                 }
                 val long = text.length > HEADER_ONE_LINE
                 T(text, if (long) 12.sp else 15.sp, weight = FontWeight.SemiBold, maxLines = if (long) 2 else 1, modifier = Modifier.weight(1f))
+                // With no posters below, Down stays here instead of jumping to the side menu.
+                val stopDown: FocusProperties.() -> Unit = { if (list.isEmpty()) down = FocusRequester.Cancel }
                 ListKind.entries.forEach { k ->
-                    SmallPill(k.label, selected = state.listKind == k) { state.listKind = k }
+                    SmallPill(k.label, selected = state.listKind == k, properties = stopDown) { state.listKind = k }
                 }
-                SmallPill(state.language.label, selected = false, focusRequester = state.languagePill) { state.pickingLanguage = !state.pickingLanguage }
+                SmallPill(state.language.label, selected = false, focusRequester = state.languagePill, properties = stopDown, onFocus = onLanguageFocus) { state.pickingLanguage = !state.pickingLanguage }
             }
             Gap(4.dp)
             if (loading) {
@@ -487,7 +515,12 @@ private fun GenreBrowser(state: SearchState, repo: CatalogRepository, modifier: 
                         verticalArrangement = Arrangement.spacedBy(ROW_GAP),
                     ) {
                         gridItemsIndexed(list, key = { _, t -> t.key }) { i, t ->
-                            GenrePoster(t, repo.region, state.rowFocus(t.key), onFocus = { state.genreAt = i }) { onOpen(t) }
+                            // Stop at the list's edge: not Right to the mic from a row's last poster, not Down past the last row.
+                            val edges: FocusProperties.() -> Unit = {
+                                if (GridEdges.rightBlocked(i, list.size, GRID_COLUMNS)) right = FocusRequester.Cancel
+                                if (GridEdges.downBlocked(i, list.size, GRID_COLUMNS)) down = FocusRequester.Cancel
+                            }
+                            GenrePoster(t, repo.region, state.rowFocus(t.key), properties = edges, onFocus = { state.genreAt = i }) { onOpen(t) }
                         }
                     }
                 }
@@ -508,8 +541,8 @@ private fun GenreBrowser(state: SearchState, repo: CatalogRepository, modifier: 
 
 /** A small pill for the Movies / Series switch and the language. */
 @Composable
-private fun SmallPill(label: String, selected: Boolean, focusRequester: FocusRequester? = null, onClick: () -> Unit) {
-    val base = Modifier.tvFocus(14.dp, lift = LIFT_ROW, focusRequester = focusRequester, onClick = onClick)
+private fun SmallPill(label: String, selected: Boolean, focusRequester: FocusRequester? = null, properties: (FocusProperties.() -> Unit)? = null, onFocus: (Boolean) -> Unit = {}, onClick: () -> Unit) {
+    val base = Modifier.tvFocus(14.dp, lift = LIFT_ROW, focusRequester = focusRequester, properties = properties, onFocus = onFocus, onClick = onClick)
     val styled = if (selected) base.clip(RoundedCornerShape(14.dp)).background(Color.White) else base.glass(14.dp, light = true)
     Box(styled.padding(horizontal = 11.dp, vertical = 5.dp), contentAlignment = Alignment.Center) {
         T(label, 13.sp, weight = FontWeight.SemiBold, color = if (selected) Tokens.Dark else Tokens.Text)
@@ -540,12 +573,12 @@ private object SixPosters : GridCells {
 }
 
 @Composable
-private fun GenrePoster(t: Title, region: String, focusRequester: FocusRequester, onFocus: () -> Unit, onClick: () -> Unit) {
+private fun GenrePoster(t: Title, region: String, focusRequester: FocusRequester, properties: (FocusProperties.() -> Unit)? = null, onFocus: () -> Unit, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Box(
         Modifier
             .size(POSTER_W, POSTER_H)
-            .tvFocus(10.dp, lift = LIFT_CARD, grow = 3.dp, ring = 4.dp, focusRequester = focusRequester, onFocus = {
+            .tvFocus(10.dp, lift = LIFT_CARD, grow = 3.dp, ring = 4.dp, focusRequester = focusRequester, properties = properties, onFocus = {
                 focused = it
                 if (it) onFocus()
             }, onClick = onClick)
@@ -565,7 +598,8 @@ private fun FocusStrip(t: Title, index: Int, count: Int, repo: CatalogRepository
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // A long name gets "..." and the year, kind and language stay visible.
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                T(t.name, 21.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
+                // A long name gets a smaller size before it's cut.
+                T(t.name, if (t.name.length > 34) 17.sp else 21.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
                 T(listOfNotNull(t.year?.toString(), t.kindLabel, Languages.name(t.language), audioMark).joinToString("   "), 14.sp, color = if (audioMark != null) Tokens.Text else Tokens.TextSecondary)
             }
             T("${index + 1} of $count", 14.sp, color = Tokens.TextSecondary)
@@ -577,6 +611,8 @@ private fun FocusStrip(t: Title, index: Int, count: Int, repo: CatalogRepository
             if (t.scores?.imdb != null) TopList.votesText(t.imdbVotes)?.let { T(it, 13.sp, color = Tokens.TextSecondary) }
             // No scores at all: say why, instead of an empty line.
             if (badges.isEmpty()) T(repo.scoreNote(t), 13.sp, color = Tokens.TextSecondary)
+            // The start of the story, in the room left (the strip is this list's hover info).
+            if (t.overview.isNotBlank()) T(t.overview, 14.sp, color = Tokens.TextSecondary, modifier = Modifier.weight(1f))
         }
     }
 }

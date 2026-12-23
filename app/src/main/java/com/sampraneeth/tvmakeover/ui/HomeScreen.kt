@@ -1,6 +1,22 @@
 package com.sampraneeth.tvmakeover.ui
 
 import androidx.compose.foundation.focusGroup
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import com.sampraneeth.tvmakeover.core.EditSession
+import com.sampraneeth.tvmakeover.core.HoverText
+import com.sampraneeth.tvmakeover.core.RowMemory
+import com.sampraneeth.tvmakeover.core.WatchPick
+import com.sampraneeth.tvmakeover.core.Wording
+import com.sampraneeth.tvmakeover.system.MyLanguage
 import com.sampraneeth.tvmakeover.system.WatchNextReader
 import com.sampraneeth.tvmakeover.system.VpnState
 import com.sampraneeth.tvmakeover.core.WatchNextItem
@@ -98,10 +114,26 @@ fun HomeScreen(
     // Your apps row: which apps and in what order (saved on the TV once edited).
     var savedApps by remember { mutableStateOf(HomeApps.decode(prefs.getString(KEY_HOME_APPS, null))) }
     var editingApps by remember { mutableStateOf(false) }
+    // While editing, apps keep their place (see EditSession); Done lands back on Edit.
+    var editSession by remember { mutableStateOf<EditSession?>(null) }
+    var focusEditTile by remember { mutableStateOf(false) }
+    // Each row remembers the last item the remote was on.
+    var lastPick by remember { mutableStateOf<String?>(null) }
+    var lastApp by remember { mutableStateOf<String?>(null) }
+    val catalog = LocalCatalog.current
+    val myLanguage = remember { MyLanguage.get(context) }
     var playNote by remember { mutableStateOf<String?>(null) }
     val byPackage = remember(apps) { apps.associateBy { it.entry.packageName } }
     val installed = remember(apps) { apps.map { it.entry.packageName } }
     val homeApps = remember(apps, savedApps) { HomeApps.shown(installed, savedApps).mapNotNull { byPackage[it] } }
+    val appFocus = remember(homeApps) { homeApps.associate { it.entry.packageName to FocusRequester() } }
+    val appTarget = RowMemory.target(lastApp, homeApps.map { it.entry.packageName })?.let { appFocus[it] } ?: firstApp
+    fun finishEditing() {
+        editingApps = false
+        editSession = null
+        focusEditTile = true
+    }
+    BackHandler(enabled = editingApps) { finishEditing() }
     fun saveApps(list: List<String>) {
         savedApps = list
         prefs.edit().putString(KEY_HOME_APPS, HomeApps.encode(list)).apply()
@@ -114,20 +146,27 @@ fun HomeScreen(
     val trendingFocus = remember(trending) { trending.associate { it.key to FocusRequester() } }
     val spare = remember { FocusRequester() } // only used while a row is empty, and never focused then
     val firstPoster = row.firstOrNull()?.let { posterFocus.getValue(it.key) } ?: spare
+    // Coming back to the picks lands on the last one the remote was on.
+    val pickTarget = RowMemory.target(lastPick, row.map { it.key })?.let { posterFocus[it] } ?: firstPoster
     val firstTrending = trending.firstOrNull()?.let { trendingFocus.getValue(it.key) } ?: spare
 
     // Focus links only ever point at something on screen: a link to an empty
     // row would crash on the remote press, so it falls back to normal movement.
     val lowerEntry = when {
         editingApps -> editDone
-        homeApps.isNotEmpty() -> firstApp
+        homeApps.isNotEmpty() -> appTarget
         apps.isNotEmpty() -> allAppsTile
         else -> lowerEntryOf(apps, inputs, trending.isNotEmpty(), firstApp, firstInput, firstTrending)
     }
     // Down from the top (Refresh, Watch on, Details) goes to the first pick, not past it.
-    val downToPicks: FocusProperties.() -> Unit = { down = if (row.isNotEmpty()) firstPoster else lowerEntry }
-    val upToPoster: FocusProperties.() -> Unit = { up = if (row.isNotEmpty()) firstPoster else FocusRequester.Default }
+    val downToPicks: FocusProperties.() -> Unit = { down = if (row.isNotEmpty()) pickTarget else lowerEntry }
+    val upToPoster: FocusProperties.() -> Unit = { up = if (row.isNotEmpty()) pickTarget else FocusRequester.Default }
     val downToLower: FocusProperties.() -> Unit = { down = lowerEntry }
+    // A pick: Up goes to Tonight's pick (not the side menu), Down to the lower half.
+    val pickMoves: FocusProperties.() -> Unit = {
+        down = lowerEntry
+        up = if (tonight != null) hero else FocusRequester.Default
+    }
 
     LaunchedEffect(pending, apps.isNotEmpty(), inputsLoaded, tonight?.key) {
         val target = pending ?: return@LaunchedEffect
@@ -178,21 +217,28 @@ fun HomeScreen(
                         // Refresh sits beside the title: a new pick, row and background.
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             T(tonight.name, 34.sp, weight = FontWeight.ExtraBold, modifier = Modifier.weight(1f, fill = false))
-                            IconPill(Glyph.Refresh, "Refresh", properties = downToPicks, onClick = onRefresh)
+                            IconPill(Glyph.Refresh, "Refresh", properties = downToPicks, info = "A new Tonight's pick, a new row of picks and a new background", onClick = onRefresh)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             metaLine(tonight).forEach { T(it, 15.sp, color = Tokens.TextSecondary) }
                         }
                         LanguageLines(tonight)
                         Gap(8.dp)
-                        val scores = tonight.scores
-                        if (scores != null) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Ratings.badges(scores, Place.Hero).forEach { RatingBadge(it) }
-                            }
+                        if (tonight.scores != null) {
+                            // Wraps to a second line rather than cutting a badge (a Metacritic 100 too).
+                            ScoreBadges(tonight)
                             Gap(10.dp)
                         }
-                        val offers = (tonight.offers[region] ?: tonight.offers["US"]).orEmpty().take(2) // two fit beside the countries
+                        // Two services: the VPN's country first when it's known, then this TV's,
+                        // and a service with my language first (from the saved audio list, no lookups).
+                        val countries = WatchPick.countryOrder(region, vpn.on, vpn.country)
+                        val offers = remember(tonight.key, countries, myLanguage) {
+                            WatchPick.chips(
+                                tonight.offers, countries,
+                                canOpen = { Providers.forId(it.providerId)?.packageName != null },
+                                hasLanguage = { c, o -> catalog?.indexHasAudio(tonight, c, o, myLanguage) == true },
+                            )
+                        }
                         // The row is a focus group, so focusing it lands on its first button
                         // whatever buttons this title has.
                         Row(
@@ -201,8 +247,15 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
                             if (offers.isNotEmpty()) T("Watch on", 15.sp, color = Tokens.TextSecondary)
-                            offers.forEach { offer ->
-                                WatchChip(offer, properties = downToPicks) { openOffer(tonight, offer, region) }
+                            offers.forEach { choice ->
+                                WatchChip(
+                                    choice.offer,
+                                    properties = downToPicks,
+                                    info = HoverText.chip(
+                                        Providers.app(choice.offer).name, choice.country, choice.offer.offer, myLanguage,
+                                        catalog?.indexHasAudio(tonight, choice.country, choice.offer, myLanguage) == true,
+                                    ),
+                                ) { openOffer(tonight, choice.offer, choice.country) }
                             }
                             PillButton("Details", null, properties = downToPicks) { onOpen(tonight) }
                         }
@@ -218,7 +271,7 @@ fun HomeScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     SectionTitle("Picks for you", "New each start or Refresh. IMDb 7.5+, top rated first")
-                    sourceNote(picks?.source)?.let { T(it, 12.sp, color = Tokens.Amber, maxLines = 1) }
+                    sourceNote(picks?.source, catalog?.online() != false)?.let { T(it, 12.sp, color = Tokens.Amber, maxLines = 1) }
                 }
                 PillButton("Your apps, inputs and Trending", Glyph.ChevronDown, properties = downToLower) {
                     runCatching { lowerEntry.requestFocus() }
@@ -226,7 +279,7 @@ fun HomeScreen(
             }
             ScrollRow(spacing = 22.dp, vertical = 16.dp) {
                 row.forEach { t ->
-                    PosterCard(t, region, focusRequester = posterFocus[t.key], properties = downToLower) { onOpen(t) }
+                    PosterCard(t, region, focusRequester = posterFocus[t.key], properties = pickMoves, onFocus = { if (it) lastPick = t.key }) { onOpen(t) }
                 }
             }
         }
@@ -248,17 +301,17 @@ fun HomeScreen(
                 T("Loading your apps", 14.sp, color = Tokens.TextSecondary)
                 Gap(8.dp)
             } else if (editingApps) {
+                val session = editSession ?: EditSession.start(installed, savedApps).also { editSession = it }
                 EditAppsRow(
-                    installed = installed,
-                    saved = savedApps,
+                    session = session,
                     byPackage = byPackage,
                     done = editDone,
                     upTo = upToPoster,
-                    onChange = ::saveApps,
-                    onDone = {
-                        editingApps = false
-                        runCatching { editTile.requestFocus() }
+                    onChange = {
+                        editSession = it
+                        saveApps(it.saved)
                     },
+                    onDone = ::finishEditing,
                 )
                 LaunchedEffect(Unit) {
                     repeat(FOCUS_TRIES) {
@@ -267,20 +320,35 @@ fun HomeScreen(
                     }
                 }
             } else {
+                if (focusEditTile) {
+                    // The Edit tile exists only now, after Done: focus it once it's laid out.
+                    LaunchedEffect(Unit) {
+                        repeat(FOCUS_TRIES) {
+                            withFrameNanos { }
+                            runCatching { editTile.requestFocus() }
+                        }
+                        focusEditTile = false
+                    }
+                }
                 ScrollRow(spacing = Tokens.TileGap, vertical = 14.dp) {
                     homeApps.forEachIndexed { i, app ->
+                        val pkg = app.entry.packageName
                         AppTile(
                             app,
-                            Modifier.size(116.dp, 72.dp),
-                            focusRequester = if (i == 0) firstApp else null,
+                            Modifier.size(116.dp, 72.dp).then(if (i == 0) Modifier.focusRequester(firstApp) else Modifier),
+                            focusRequester = appFocus[pkg],
                             properties = upToPoster,
-                        ) { SystemActions.launchApp(context, app.entry.packageName) }
+                            onFocus = { if (it) lastApp = pkg },
+                        ) { SystemActions.launchApp(context, pkg) }
                     }
-                    IconTile(Glyph.Apps, "All apps", Modifier.size(116.dp, 72.dp), focusRequester = allAppsTile, properties = upToPoster, onClick = onAllApps)
+                    IconTile(Glyph.Apps, "All apps", Modifier.size(116.dp, 72.dp), focusRequester = allAppsTile, properties = upToPoster, info = "Every app on this TV, extras and the Play Store", onClick = onAllApps)
                     PlayStoreTile(byPackage[HomeApps.PLAY_STORE], Modifier.size(116.dp, 72.dp), properties = upToPoster) {
                         playNote = if (SystemActions.launchApp(context, HomeApps.PLAY_STORE, quiet = true)) null else "The Play Store didn't open on this TV."
                     }
-                    IconTile(Glyph.Edit, "Edit", Modifier.size(116.dp, 72.dp), focusRequester = editTile, properties = upToPoster) { editingApps = true }
+                    IconTile(Glyph.Edit, "Edit", Modifier.size(116.dp, 72.dp), focusRequester = editTile, properties = upToPoster, info = "Choose and order the apps on Home") {
+                        editSession = EditSession.start(installed, savedApps)
+                        editingApps = true
+                    }
                 }
                 playNote?.let { T(it, 12.sp, color = Tokens.Amber) }
             }
@@ -288,7 +356,8 @@ fun HomeScreen(
                 SectionTitle("Continue watching", "From apps that share it with Android TV")
                 ScrollRow(spacing = Tokens.TileGap, vertical = 14.dp) {
                     watchNext.forEach { item ->
-                        WatchNextCard(item, byPackage[item.packageName]?.entry?.label) { WatchNextReader.open(context, item) }
+                        val app = byPackage[item.packageName]
+                        WatchNextCard(item, app?.entry?.label, app?.icon) { WatchNextReader.open(context, item) }
                     }
                 }
             }
@@ -328,9 +397,9 @@ fun HomeScreen(
     }
 }
 
-private fun sourceNote(source: Source?): String? = when (source) {
+private fun sourceNote(source: Source?, online: Boolean): String? = when (source) {
     Source.NoKeys -> "Sample titles. Add your free TMDB and OMDb keys to see real ones."
-    Source.Offline -> "Couldn't reach TMDB just now, so these are samples."
+    Source.Offline -> Wording.samples(online)
     else -> null
 }
 
@@ -361,12 +430,35 @@ private fun lowerEntryOf(
  */
 @Composable
 fun ScrollRow(spacing: Dp, vertical: Dp, content: @Composable RowScope.() -> Unit) {
+    val scroll = rememberScrollState()
     Row(
         Modifier
-            .offset(x = (-EDGE).dp)
-            .horizontalScroll(rememberScrollState())
+            // As wide as the page plus the ring's room on both sides, so a tile at
+            // the right isn't cut by a hard edge; it fades out while more is to the right.
+            .layout { m, c ->
+                val edge = EDGE.dp.roundToPx()
+                val w = if (c.hasBoundedWidth) c.maxWidth + 2 * edge else c.maxWidth
+                val p = m.measure(c.copy(minWidth = 0, maxWidth = w))
+                layout(c.maxWidth, p.height) { p.place(-edge, 0) }
+            }
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                if (scroll.value < scroll.maxValue) {
+                    val fade = FADE.dp.toPx()
+                    drawRect(
+                        Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - fade, endX = size.width),
+                        topLeft = Offset(size.width - fade, 0f),
+                        size = Size(fade, size.height),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+            }
+            .horizontalScroll(scroll)
             .padding(horizontal = EDGE.dp, vertical = vertical),
         horizontalArrangement = Arrangement.spacedBy(spacing),
         content = content,
     )
 }
+
+private const val FADE = 28

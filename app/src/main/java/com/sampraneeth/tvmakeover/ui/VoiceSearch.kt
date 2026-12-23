@@ -58,7 +58,7 @@ fun rememberVoiceSearch(onWords: (String) -> Unit): VoiceSearch {
 /** A round microphone button with its name shown on focus. */
 @Composable
 fun MicButton(onClick: () -> Unit) {
-    IconPill(Glyph.Mic, "Speak", onClick = onClick)
+    IconPill(Glyph.Mic, "Speak", info = "Search by saying a title's name", onClick = onClick)
 }
 
 /**
@@ -72,12 +72,14 @@ fun IconPill(
     modifier: Modifier = Modifier,
     focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
     properties: (androidx.compose.ui.focus.FocusProperties.() -> Unit)? = null,
+    info: String? = null,
     onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
+                .hoverInfo(info)
                 .tvFocus(20.dp, lift = LIFT_ROW, focusRequester = focusRequester, properties = properties, onFocus = { focused = it }, onClick = onClick)
                 .glass(20.dp)
                 .padding(10.dp),

@@ -45,6 +45,9 @@ import com.sampraneeth.tvmakeover.core.Providers
 import com.sampraneeth.tvmakeover.core.Ratings
 import com.sampraneeth.tvmakeover.core.Title
 import com.sampraneeth.tvmakeover.system.MyLanguage
+import androidx.compose.runtime.collectAsState
+import com.sampraneeth.tvmakeover.system.VpnWatcher
+import com.sampraneeth.tvmakeover.core.WatchPick
 import com.sampraneeth.tvmakeover.system.SystemActions
 import com.sampraneeth.tvmakeover.core.VpnCountry
 import com.sampraneeth.tvmakeover.core.Regions
@@ -112,13 +115,26 @@ fun DetailsScreen(start: Title, region: String, repo: CatalogRepository, onBack:
                 }
             }
             Gap(16.dp)
-            val offer = (title.offers[region] ?: title.offers["US"]).orEmpty().firstOrNull { Providers.forId(it.providerId)?.packageName != null }
+            // The main button: a service with my language first, in the VPN's country when it's on and
+            // known, then this TV's, then any country (a film listed only in India still gets one).
+            val vpn by VpnWatcher.state.collectAsState()
+            val myLanguage = remember { MyLanguage.get(context) }
+            val choice = remember(title, links, vpn, myLanguage) {
+                WatchPick.choose(
+                    title.offers, WatchPick.countryOrder(region, vpn.on, vpn.country),
+                    canOpen = { Providers.forId(it.providerId)?.packageName != null },
+                    hasLanguage = { c, o ->
+                        DeepLinks.find(links, c, o, myLanguage)?.audios?.any { it.equals(myLanguage, ignoreCase = true) } == true ||
+                            repo.indexHasAudio(title, c, o, myLanguage)
+                    },
+                )
+            }
+            val offer = choice?.offer
             if (offer != null) {
-                val myLanguage = remember { MyLanguage.get(context) }
                 // No service lists my language: offer the app's own search, worded as a search.
                 val search = DeepLinks.needsSearch(links, myLanguage, Languages.name(title.language))
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    PillButton("Open in ${Providers.app(offer).name}", null, white = true) { openOffer(title, offer, region) }
+                    PillButton("Open in ${Providers.app(offer).name}", null, white = true) { openOffer(title, offer, choice.country) }
                     val pkg = Providers.forId(offer.providerId)?.packageName
                     if (search && linksReady && pkg != null) {
                         PillButton("Look for $myLanguage on ${Providers.app(offer).name}", null) {
@@ -148,11 +164,12 @@ fun DetailsScreen(start: Title, region: String, repo: CatalogRepository, onBack:
     }
 }
 
-/** The IMDb page as a QR code for the phone. OK makes it about 1.9 times bigger. */
+/** The IMDb page as a QR code for the phone. OK shows it big in the middle of the screen, over everything. */
 @Composable
 fun ImdbQrCard(url: String, modifier: Modifier = Modifier) {
     var big by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (big) 1.9f else 1f, tween(Tokens.FOCUS_MS, easing = Tokens.Ease), label = "qr")
+    val small = remember { FocusRequester() }
+    if (big) BigQr(url, "IMDb page. Scan with your phone's camera. OK or Back closes it.", returnTo = small) { big = false }
     Row(
         modifier.zIndex(2f).fillMaxWidth().glass(16.dp).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -161,16 +178,11 @@ fun ImdbQrCard(url: String, modifier: Modifier = Modifier) {
         Box(
             Modifier
                 .size(64.dp)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    transformOrigin = TransformOrigin(0f, 0f)
-                }
-                .tvFocus(8.dp, lift = 1f) { big = !big }
+                .tvFocus(8.dp, lift = 1f, focusRequester = small) { big = true }
                 .clip(RoundedCornerShape(8.dp))
                 .background(Color.White)
                 .padding(4.dp),
         ) { QrCode(url, Modifier.fillMaxSize()) }
-        T("IMDb page on your phone. OK makes it bigger.", 13.sp, maxLines = 4)
+        T("IMDb page on your phone. OK shows it big.", 13.sp, maxLines = 4)
     }
 }

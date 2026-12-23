@@ -1,5 +1,12 @@
 package com.sampraneeth.tvmakeover.ui
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.sampraneeth.tvmakeover.core.TabInfo
+import kotlinx.coroutines.delay
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -64,6 +71,7 @@ fun Sidebar(current: NavItem, onSelect: (NavItem) -> Unit, modifier: Modifier = 
                 Box(
                     Modifier
                         .size(ITEM_SIZE)
+                        .semantics { contentDescription = item.name + ". " + TabInfo.side[item.name].orEmpty() }
                         .tvFocus(
                             12.dp,
                             focusRequester = requesters.getValue(item),
@@ -85,7 +93,19 @@ fun Sidebar(current: NavItem, onSelect: (NavItem) -> Unit, modifier: Modifier = 
             }
         }
     }
-    if (focusedIndex >= 0) NavLabel(NavItem.entries[focusedIndex].name, RAIL_PAD + ITEM * focusedIndex + ITEM_SIZE / 2)
+    // The name at once; the info line a moment later, so passing over tabs doesn't flicker.
+    var infoFor by remember { mutableStateOf(-1) }
+    LaunchedEffect(focusedIndex) {
+        infoFor = -1
+        if (focusedIndex >= 0) {
+            delay(TabInfo.DELAY_MS)
+            infoFor = focusedIndex
+        }
+    }
+    if (focusedIndex >= 0) {
+        val name = NavItem.entries[focusedIndex].name
+        NavLabel(name, TabInfo.side[name].takeIf { infoFor == focusedIndex }, RAIL_PAD + ITEM * focusedIndex + ITEM_SIZE / 2)
+    }
     }
 }
 
@@ -99,7 +119,7 @@ private val ITEM = ITEM_SIZE + ITEM_GAP
  * layout (drawn over the page), so nothing on the page moves.
  */
 @Composable
-private fun NavLabel(name: String, centerY: Dp) {
+private fun NavLabel(name: String, info: String?, centerY: Dp) {
     Box(
         Modifier
             .zIndex(10f)
@@ -111,5 +131,10 @@ private fun NavLabel(name: String, centerY: Dp) {
             .clip(RoundedCornerShape(10.dp))
             .background(Color(0xF00B1020))
             .padding(horizontal = 10.dp, vertical = 5.dp),
-    ) { T(name, 14.sp, weight = FontWeight.SemiBold) }
+    ) {
+        Column {
+            T(name, 15.sp, weight = FontWeight.Bold)
+            if (info != null) T(info, 14.sp, color = Tokens.TextSecondary, maxLines = 1)
+        }
+    }
 }

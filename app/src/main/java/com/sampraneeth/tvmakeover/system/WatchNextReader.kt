@@ -21,8 +21,17 @@ object WatchNextReader {
     fun granted(context: Context): Boolean =
         context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
 
+    /** What the last read found, for Settings. */
+    @Volatile var lastStatus: com.sampraneeth.tvmakeover.core.WatchNextStatus = com.sampraneeth.tvmakeover.core.WatchNextStatus.NoPermission
+        private set
+    @Volatile var lastCount = 0
+        private set
+
     fun load(context: Context): List<WatchNextItem> {
-        if (!granted(context)) return emptyList()
+        if (!granted(context)) {
+            lastStatus = WatchNextRows.status(false, false, 0)
+            return emptyList()
+        }
         val p = TvContract.WatchNextPrograms.COLUMN_PACKAGE_NAME
         val cols = arrayOf(
             TvContract.WatchNextPrograms.COLUMN_TITLE,
@@ -34,7 +43,7 @@ object WatchNextReader {
             TvContract.WatchNextPrograms.COLUMN_DURATION_MILLIS,
         )
         val items = ArrayList<WatchNextItem>()
-        runCatching {
+        val read = runCatching {
             context.contentResolver.query(TvContract.WatchNextPrograms.CONTENT_URI, cols, null, null, null)?.use { c ->
                 while (c.moveToNext()) {
                     items += WatchNextItem(
@@ -49,7 +58,10 @@ object WatchNextReader {
                 }
             }
         }
-        return WatchNextRows.order(items)
+        val list = WatchNextRows.order(items)
+        lastCount = list.size
+        lastStatus = WatchNextRows.status(true, read.isFailure, list.size)
+        return list
     }
 
     /** Opens the item where the app said to; if that fails, opens the app. */
