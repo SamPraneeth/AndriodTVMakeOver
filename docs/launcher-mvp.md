@@ -40,13 +40,14 @@ How the list fills:
 
 **IMDb scores from IMDb's own file.** IMDb scores and vote counts everywhere (Home, Details, By genre, By year, Search) now come from IMDb's daily ratings file, `title.ratings.tsv.gz` on datasets.imdbws.com, for personal, non-commercial use. OMDb stays for Rotten Tomatoes, Metacritic, IMDb's genres and finding titles by name.
 
-- A minute after the launcher comes up, if the TV's copy is over a day old, it downloads the file in the background (never at startup or on the screen's thread). After a failed try it waits 6 hours.
-- The file is read as it downloads and turned into a small sorted copy on the TV (8 bytes a title, in the app's own files). Titles with fewer than 20 votes are left out to save space; every list needs at least 50, and such a title falls back to OMDb's score on Details.
-- The new copy replaces the old one only when it's complete and looks right (same header, ids in order, at least 300,000 rows). Otherwise, or if the TV has under 64 MB free, the old copy stays.
+- A minute after the launcher comes up, it downloads the file in the background when it's due (never at startup or on the screen's thread): the first time, then once a day. A failed try is tried again after 5 minutes, then 30 minutes, 2 hours, 6 hours, and every 12 hours after that. Installing a new build starts that count over, so a fixed build tries within minutes.
+- The file is read line by line as it downloads; the text is never held. IMDb's file isn't in number order (ids are in text order), so the titles kept are held in memory as one 8-byte number each, sorted, repeated ids dropped (the row with more votes wins), and written as a small sorted copy on the TV (8 bytes a title, in the app's own files). Memory at the worst moment is about 8 MB for up to a million titles kept, and at most about 30 MB if all 1.6 million were kept. If the app's memory gets short, it stops and keeps the old copy. Titles with fewer than 20 votes are left out to save space; every list needs at least 50, and such a title falls back to OMDb's score on Details.
+- The new copy replaces the old one only when the download is complete and the file looks right (same header, at least 300,000 rows, no more than 1% unreadable rows). Otherwise, or if the TV has under 64 MB free, the old copy stays.
+- When the first good copy lands, Home and the lists switch to its scores without a restart.
 - The file's score always wins over a score saved earlier from OMDb. Lists re-sort once a new copy is in.
 - Before the first download, scores come from OMDb as before.
 - Settings shows when it last updated, how many titles, the space used, the download size and time, and IMDb's credit line: "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
-- The real file size, download time and space used haven't been measured; the TV shows them in Settings and in `adb logcat -s TVMakeover` (a line starting `imdb file:`).
+- The real file size, download time and space used haven't been measured; the TV shows them in Settings and in `adb logcat -s TVMakeover` (a line starting `imdb file:`, with the memory peak and the app's memory limit).
 - The file is never part of the repo.
 
 ### Your steps for round 9 (from the Mac, after your yes)
