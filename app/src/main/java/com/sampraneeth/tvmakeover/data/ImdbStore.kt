@@ -21,13 +21,15 @@ import java.util.Locale
 import java.util.zip.GZIPInputStream
 
 /**
- * The TV's copy of IMDb's ratings file (see [ImdbRatings]). Downloaded at most
- * once a day, in the background, a minute after the launcher comes up; streamed
- * straight into the compact copy, which replaces the old one only when complete
- * and sane. Lookups read 8-byte records from the file; the last 2,000 answers
- * are kept in memory.
+ * The TV's copy of IMDb's ratings file (see [ImdbRatings]). Fetched in the
+ * background a minute after the launcher comes up, then once a day. A failed try
+ * is tried again after 5 minutes, then 30 minutes, 2 hours, 6 hours, and every
+ * 12 hours after that; an app update starts that count over. The download is
+ * read as it arrives (the text is never held), the titles kept are sorted in
+ * memory, and the compact copy replaces the old one only when complete and sane.
+ * Lookups read 8-byte records from the file; the last 2,000 answers are kept in memory.
  */
-class ImdbStore(context: Context) {
+class ImdbStore(private val context: Context) {
     private val dir = File(context.filesDir, "imdb").apply { mkdirs() }
     private val file = File(dir, "ratings.bin")
     private val prefs = context.getSharedPreferences("imdb", Context.MODE_PRIVATE)
@@ -69,9 +71,24 @@ class ImdbStore(context: Context) {
         }
     }
 
-    /** True when the copy is older than a day and the last try was over 6 hours ago. */
-    fun due(now: Long): Boolean =
-        now - prefs.getLong("updated_at", 0L) > DAY && now - prefs.getLong("tried_at", 0L) > 6 * HOUR
+    /** When to try next: a day after the last good copy, or after the wait for the failures so far. */
+    fun nextTryAt(): Long {
+        resetAfterUpdate()
+        val failures = prefs.getInt("failures", 0)
+        val good = prefs.getLong("updated_at", 0L)
+        if (failures == 0) return if (ready && good > 0) good + DAY else 0L
+        return prefs.getLong("tried_at", 0L) + retryWait(failures)
+    }
+
+    fun due(now: Long): Boolean = now >= nextTryAt()
+
+    /** An app update clears the failure count, so a fixed build tries again within minutes. */
+    private fun resetAfterUpdate() {
+        val installed = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime }.getOrDefault(0L)
+        if (installed != 0L && prefs.getLong("installed_at", 0L) != installed) {
+            prefs.edit().putLong("installed_at", installed).putInt("failures", 0).putLong("tried_at", 0L).apply()
+        }
+    }
 
     /**
      * Downloads and swaps in a new copy. Runs on a background thread only. Stops
@@ -79,6 +96,7 @@ class ImdbStore(context: Context) {
      * the file doesn't look right.
      */
     fun refresh(now: Long) {
+        resetAfterUpdate()
         prefs.edit().putLong("tried_at", now).apply()
         val free = runCatching { StatFs(dir.path).availableBytes }.getOrDefault(0L)
         if (free < MIN_FREE_BYTES) return fail("not enough space on the TV (${free / 1_048_576} MB free)")
@@ -122,14 +140,19 @@ class ImdbStore(context: Context) {
             }
         }
         prefs.edit().putLong("updated_at", now).putInt("rows_kept", r.rowsKept).putInt("rows_read", r.rowsRead)
-            .putLong("download_bytes", downloaded).putLong("seconds", seconds).remove("last_error").apply()
-        runCatching { Log.i(TAG, "imdb file: download ${downloaded} bytes in ${seconds}s, ${r.rowsRead} rows read, ${r.rowsKept} kept, ${file.length()} bytes on the TV") }
+            .putLong("download_bytes", downloaded).putLong("seconds", seconds).putLong("peak_heap", r.peakHeap)
+            .putInt("failures", 0).remove("last_error").apply()
+        runCatching {
+            Log.i(TAG, "imdb file: download ${downloaded} bytes in ${seconds}s, ${r.rowsRead} rows read, ${r.rowsKept} kept, " +
+                "${r.duplicates} repeated, ${file.length()} bytes on the TV, memory peak ${r.peakHeap / 1_048_576} MB of ${Runtime.getRuntime().maxMemory() / 1_048_576} MB")
+        }
         _version.value = now
     }
 
     private fun fail(why: String) {
-        prefs.edit().putString("last_error", why).apply()
-        runCatching { Log.i(TAG, "imdb file: kept the old copy, $why") }
+        val failures = prefs.getInt("failures", 0) + 1
+        prefs.edit().putString("last_error", why).putInt("failures", failures).apply()
+        runCatching { Log.i(TAG, "imdb file: kept the old copy, $why; next try in ${retryWait(failures) / 60_000} min (app memory limit ${Runtime.getRuntime().maxMemory() / 1_048_576} MB)") }
     }
 
     /** For Settings: when, how big, how long, and the last problem if any. */
@@ -141,7 +164,10 @@ class ImdbStore(context: Context) {
             bytesOnTv = if (ready) file.length() else 0L,
             downloadBytes = prefs.getLong("download_bytes", 0L),
             seconds = prefs.getLong("seconds", 0L),
-            lastError = prefs.getString("last_error", null),
+            lastError = prefs.getString("last_error", null)?.let { e ->
+                val next = nextTryAt()
+                if (next > 0) "$e; next try ${SimpleDateFormat("MMM d, HH:mm", Locale.US).format(Date(next))}" else e
+            },
         )
     }
 
@@ -149,6 +175,15 @@ class ImdbStore(context: Context) {
         private const val TAG = "TVMakeover"
         private const val HOUR = 60L * 60 * 1000
         private const val DAY = 24 * HOUR
+        /** 5 min, 30 min, 2 h, 6 h, then 12 h. */
+        fun retryWait(failures: Int): Long = when (failures) {
+            0 -> 0L
+            1 -> 5 * 60_000L
+            2 -> 30 * 60_000L
+            3 -> 2 * HOUR
+            4 -> 6 * HOUR
+            else -> 12 * HOUR
+        }
         /** Room for the new copy (unmeasured; likely under 15 MB) next to the old one, with margin. */
         private const val MIN_FREE_BYTES = 64L * 1024 * 1024
     }
