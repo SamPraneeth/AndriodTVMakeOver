@@ -48,7 +48,6 @@ The package list used here names 78 of the 138 packages. The other 60 are descri
 | `com.tcl.useragreement` | TCL user agreement and privacy screens | Removing may affect TCL services and settings |
 | `com.tcl.usercenter` | TCL account (user center) | Needed only for TCL account features |
 | `com.tcl.ocean.instructions` | Probably TCL's on-screen manual (not sure what it does) | Check on the TV first |
-| `com.tcl.ttvs` | Not sure what it does (TCL service, updated from the Play Store) | Check on the TV first |
 | `com.tcl.interactive` | Not sure what it does (TCL system service) | Check on the TV first |
 | `com.tcl.suspension` | Not sure what it does; may be a floating on-screen panel | Check on the TV first |
 | `com.tcl.tv.tclhome_passive` | Not sure what it does; may support TCL's home rows | Check on the TV first, since it may touch the home screen |
@@ -122,6 +121,7 @@ The package list used here names 78 of the 138 packages. The other 60 are descri
 | `com.realtek.power` | Realtek power management | Standby and waking the TV |
 | `com.realtek.dongledetect` | Realtek USB device detection (not sure) | Possibly USB accessories |
 | `com.realtek.tv.overlay.framework` | Realtek system tuning | Core TV features |
+| `com.tcl.ttvs` | TCL service, updated from the Play Store | Reported in a public guide to break the TV's system update menu when disabled (not checked here), so it stays |
 
 ## Next step
 
