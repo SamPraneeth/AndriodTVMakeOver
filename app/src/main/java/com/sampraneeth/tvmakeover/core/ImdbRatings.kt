@@ -11,9 +11,12 @@ import java.io.OutputStream
  * tconst ("tt0111161"), averageRating ("9.3"), numVotes ("3012345"). "\N" means
  * missing. Personal, non-commercial use, with IMDb's credit line shown.
  *
- * The TV never holds the file in memory. [convert] reads it line by line and
- * writes a compact copy: 8 bytes a title (id, votes, rating), sorted by id, so
- * [find] is a binary search with about 21 reads from the file.
+ * The file isn't in number order (ids of different lengths come in text order,
+ * so tt10000001 can come before tt1000001). [convert] reads it line by line,
+ * never holding the text, keeps each title it wants as one 8-byte number in
+ * memory, sorts them, drops repeated ids and writes a compact copy: 8 bytes a
+ * title (id, votes, rating), sorted by id, so [find] is a binary search with
+ * about 21 reads from the file.
  */
 object ImdbRatings {
     const val URL = "https://datasets.imdbws.com/title.ratings.tsv.gz"
@@ -25,6 +28,34 @@ object ImdbRatings {
     /** Fewer rows than this means a broken or partial file: the old copy stays. (The real file has well over a million.) */
     const val MIN_ROWS = 300_000
     private const val MAX_VOTES = 0xFFFFFF
+    /** First size of the in-memory array (8 MB); it grows by half when full. */
+    const val START_CAPACITY = 1 shl 20
+    /** Room kept free in the app's memory after each step. */
+    const val MEMORY_MARGIN = 24L * 1024 * 1024
+
+    /**
+     * Peak memory for [kept] titles: while the array grows, the old and the new
+     * array are both held (1 + 1.5 times), 8 bytes a title.
+     */
+    fun peakBytes(kept: Int, start: Int = START_CAPACITY): Long {
+        var cap = start.toLong()
+        var peak = cap * 8
+        while (cap < kept) {
+            val next = cap + cap / 2
+            peak = maxOf(peak, (cap + next) * 8)
+            cap = next
+        }
+        return peak
+    }
+
+    /** The app's own memory: whether [bytes] more fit with [MEMORY_MARGIN] to spare. */
+    fun heapHas(bytes: Long): Boolean {
+        val rt = Runtime.getRuntime()
+        val used = rt.totalMemory() - rt.freeMemory()
+        return rt.maxMemory() - used - bytes > MEMORY_MARGIN
+    }
+
+    fun heapUsed(): Long = Runtime.getRuntime().let { it.totalMemory() - it.freeMemory() }
 
     data class Row(val id: Int, val rating10: Int, val votes: Int) {
         val rating: Double get() = rating10 / 10.0
@@ -45,22 +76,36 @@ object ImdbRatings {
         return Row(id, Math.round(rating * 10).toInt(), votes)
     }
 
-    data class Result(val ok: Boolean, val rowsRead: Int, val rowsKept: Int, val reason: String)
+    /** [peakHeap]: the most memory the app used while converting, as Java's runtime reports it. */
+    data class Result(val ok: Boolean, val rowsRead: Int, val rowsKept: Int, val reason: String, val duplicates: Int = 0, val peakHeap: Long = 0L)
+
+    /** id in the top 32 bits, then votes (24), then rating (8): sorting the numbers sorts by id, then votes. */
+    fun pack(r: Row): Long = (r.id.toLong() shl 32) or (minOf(r.votes, MAX_VOTES).toLong() shl 8) or (r.rating10.toLong() and 0xFF)
+    fun unpack(x: Long): Row = Row((x ushr 32).toInt(), (x and 0xFF).toInt(), ((x ushr 8) and 0xFFFFFF).toInt())
 
     /**
      * Reads the unzipped file from [input] and writes the compact copy to [out].
-     * Fails (and the caller keeps the old copy) when the header is different, ids
-     * aren't in order, too many lines don't read, or there are too few rows.
+     * Any order works. Fails (and the caller keeps the old copy) when the header
+     * is different, too many lines don't read, there are too few rows, or the
+     * app's memory runs short ([hasRoom] says whether that many more bytes fit).
      */
-    fun convert(input: InputStream, out: OutputStream, minRows: Int = MIN_ROWS, keepMinVotes: Int = KEEP_MIN_VOTES): Result {
+    fun convert(
+        input: InputStream,
+        out: OutputStream,
+        minRows: Int = MIN_ROWS,
+        keepMinVotes: Int = KEEP_MIN_VOTES,
+        startCapacity: Int = START_CAPACITY,
+        hasRoom: (Long) -> Boolean = ::heapHas,
+    ): Result {
         val reader = BufferedReader(InputStreamReader(input, Charsets.UTF_8), 64 * 1024)
         val header = reader.readLine()?.removePrefix("\uFEFF")?.trimEnd('\r')
         if (header != HEADER) return Result(false, 0, 0, "header was different")
         var read = 0
         var kept = 0
         var bad = 0
-        var last = 0
-        val buf = ByteArray(RECORD)
+        var peak = heapUsed()
+        if (!hasRoom(startCapacity.toLong() * 8)) return Result(false, 0, 0, "not enough memory")
+        var rows = try { LongArray(startCapacity) } catch (e: OutOfMemoryError) { return Result(false, 0, 0, "not enough memory") }
         while (true) {
             val line = reader.readLine() ?: break
             if (line.isEmpty()) continue
@@ -70,19 +115,36 @@ object ImdbRatings {
                 bad++
                 continue
             }
-            if (row.id <= last) return Result(false, read, kept, "ids out of order at line ${read + 1}")
-            last = row.id
             if (row.votes < keepMinVotes) continue
-            val v = minOf(row.votes, MAX_VOTES)
-            buf[0] = (row.id ushr 24).toByte(); buf[1] = (row.id ushr 16).toByte(); buf[2] = (row.id ushr 8).toByte(); buf[3] = row.id.toByte()
-            buf[4] = (v ushr 16).toByte(); buf[5] = (v ushr 8).toByte(); buf[6] = v.toByte()
-            buf[7] = row.rating10.toByte()
-            out.write(buf)
-            kept++
+            if (kept == rows.size) {
+                val next = rows.size + maxOf(rows.size / 2, 16)
+                if (!hasRoom(next.toLong() * 8)) return Result(false, read, kept, "not enough memory at $kept titles")
+                rows = try { rows.copyOf(next) } catch (e: OutOfMemoryError) { return Result(false, read, kept, "not enough memory at $kept titles") }
+                peak = maxOf(peak, heapUsed())
+            }
+            rows[kept++] = pack(row)
         }
         if (read < minRows) return Result(false, read, kept, "only $read rows")
         if (bad > read / 100) return Result(false, read, kept, "$bad rows didn't read")
-        return Result(true, read, kept, "ok")
+        java.util.Arrays.sort(rows, 0, kept) // in place, no second array
+        peak = maxOf(peak, heapUsed())
+        val buf = ByteArray(RECORD)
+        var written = 0
+        var duplicates = 0
+        for (i in 0 until kept) {
+            // Repeated id: the numbers are sorted by votes within an id, so the last one has the most.
+            if (i + 1 < kept && (rows[i + 1] ushr 32) == (rows[i] ushr 32)) {
+                duplicates++
+                continue
+            }
+            val r = unpack(rows[i])
+            buf[0] = (r.id ushr 24).toByte(); buf[1] = (r.id ushr 16).toByte(); buf[2] = (r.id ushr 8).toByte(); buf[3] = r.id.toByte()
+            buf[4] = (r.votes ushr 16).toByte(); buf[5] = (r.votes ushr 8).toByte(); buf[6] = r.votes.toByte()
+            buf[7] = r.rating10.toByte()
+            out.write(buf)
+            written++
+        }
+        return Result(true, read, written, "ok", duplicates, peak)
     }
 
     /** Reads record [index] (8 bytes) into [buf]; the store does this from the file on disk. */

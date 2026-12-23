@@ -119,7 +119,11 @@ private fun Launcher(repo: AppRepository, catalog: CatalogRepository, resumed: S
         val showing = value?.let { listOfNotNull(it.tonight) + it.row }?.map { it.key }?.toSet().orEmpty()
         value = catalog.homePicks(exclude = if (refreshes > 0) showing else emptySet())
     }
-    val trending by produceState<List<Title>>(emptyList(), freshStart) { value = catalog.trending() }
+    val trendingRaw by produceState<List<Title>>(emptyList(), freshStart) { value = catalog.trending() }
+    // A new copy of IMDb's file: Home shows its scores without a restart (same titles, new scores).
+    val imdbVersion by catalog.imdbVersion.collectAsState()
+    val shownPicks by produceState(picks, picks, imdbVersion) { value = picks?.let { catalog.rescore(it) } }
+    val trending by produceState(trendingRaw, trendingRaw, imdbVersion) { value = catalog.rescore(trendingRaw) }
     // VPN line and Continue watching: looked at again each time the launcher comes to the front.
     val appContext = LocalContext.current.applicationContext
     val isResumed = resumed.value
@@ -243,7 +247,7 @@ private fun Launcher(repo: AppRepository, catalog: CatalogRepository, resumed: S
             )
             when (page) {
                 Page.Home -> HomeScreen(
-                    picks = picks,
+                    picks = shownPicks,
                     trending = trending,
                     apps = apps,
                     inputs = inputs.orEmpty(),

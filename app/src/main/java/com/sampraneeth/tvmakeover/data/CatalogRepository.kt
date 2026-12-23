@@ -86,17 +86,28 @@ class CatalogRepository private constructor(private val context: Context) {
     val imdbVersion: kotlinx.coroutines.flow.StateFlow<Long> get() = imdb.version
     private var imdbJob: Job? = null
 
-    /** A minute after the launcher comes up, fetch IMDb's file if the copy is over a day old. Never on the UI thread. */
+    /**
+     * A minute after the launcher comes up, fetch IMDb's file when it's due (see
+     * [ImdbStore]), then keep waiting for the next due time while the launcher runs.
+     * Never on the UI thread.
+     */
     fun startImdbRefresh() {
         if (!hasKeys) return
         synchronized(this) {
             if (imdbJob?.isActive == true) return
             imdbJob = background.launch {
                 delay(60_000)
-                if (imdb.due(now())) imdb.refresh(now())
+                while (true) {
+                    if (imdb.due(now())) imdb.refresh(now())
+                    delay((imdb.nextTryAt() - now()).coerceIn(60_000L, 6 * 60 * 60_000L))
+                }
             }
         }
     }
+
+    /** Home's picks with the newest IMDb scores (when a new copy of the file comes in). */
+    suspend fun rescore(p: HomePicks): HomePicks = withContext(Dispatchers.IO) { p.copy(tonight = p.tonight?.let(imdb::apply), row = p.row.map(imdb::apply)) }
+    suspend fun rescore(list: List<Title>): List<Title> = withContext(Dispatchers.IO) { list.map(imdb::apply) }
 
     fun imdbStatus(): String = imdb.status()
     private var flushJob: Job? = null
