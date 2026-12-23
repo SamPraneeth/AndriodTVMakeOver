@@ -68,7 +68,25 @@ class CatalogRepository private constructor(private val context: Context) {
     /** The optional Streaming Availability key: links that open a title inside its app. */
     val hasStreamingKey = CatalogUrls.hasKeys(streamingKey, streamingKey)
     private val linkLock = Mutex()
-    private val linkMemory = HashMap<String, Map<String, List<StreamLink>>>()
+    /** The last 60 titles' links (the rest are read from the TV's disk again). */
+    private val linkMemory = object : LinkedHashMap<String, Map<String, List<StreamLink>>>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Map<String, List<StreamLink>>>?) = size > 60
+    }
+
+    /**
+     * Home went to the background: drop what can be read again from the TV's disk
+     * (pool, scores, saved details, links, the audio list, IMDb lookups).
+     * Background jobs that hold their own copy finish with it and let it go.
+     */
+    fun trim() {
+        synchronized(linkMemory) { linkMemory.clear() }
+        poolMemory = null
+        scoredCache = null
+        indexState = null
+        shownMemory = null
+        imdb.trim()
+        background.launch { detailsLock.withLock { if (flushJob?.isActive != true) details = null } }
+    }
     private val urls = CatalogUrls(tmdbKey, omdbKey)
     // "catalog2": titles saved before logos and languages were added are fetched again.
     private val dir = File(context.cacheDir, "catalog2").apply { mkdirs() }
@@ -405,7 +423,7 @@ class CatalogRepository private constructor(private val context: Context) {
         if (!hasStreamingKey || title.id < 0) return@withContext emptyMap()
         val key = title.key
         linkLock.withLock {
-            linkMemory[key]?.let { return@withContext it }
+            synchronized(linkMemory) { linkMemory[key] }?.let { return@withContext it }
             val file = File(linkDir, key.replace(':', '-') + ".json")
             val saved = runCatching {
                 if (!file.exists()) null else {
@@ -414,7 +432,7 @@ class CatalogRepository private constructor(private val context: Context) {
                 }
             }.getOrNull()
             if (saved != null && CacheRule.fresh(saved.first, now(), LINKS_MS)) {
-                return@withContext StreamJson.parse(saved.second).also { linkMemory[key] = it }
+                return@withContext StreamJson.parse(saved.second).also { synchronized(linkMemory) { linkMemory[key] = it } }
             }
             if (recentlyFailed("links:$key") || !takeStreamingBudget()) {
                 return@withContext saved?.let { StreamJson.parse(it.second) }.orEmpty()
@@ -433,7 +451,7 @@ class CatalogRepository private constructor(private val context: Context) {
                 android.util.Log.i(LOG_TAG, "audio ${title.key} ${title.name}: " + DeepLinks.logLine(kept))
             }
             writeAtomic(file, "${now()}\n" + StreamJson.encode(kept))
-            linkMemory[key] = kept
+            synchronized(linkMemory) { linkMemory[key] = kept }
             kept
         }
     }

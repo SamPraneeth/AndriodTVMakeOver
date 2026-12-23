@@ -36,7 +36,12 @@ object AppPictures {
     private const val TIMEOUT_MS = 6_000
     private const val TARGET_W = 336
     private const val TARGET_H = 190
-    private val memory = LruCache<String, ImageBitmap>(24)
+    /** Pictures kept in memory, up to 2 MB in all (each is decoded small, about 128 KB). */
+    private val memory = object : LruCache<String, ImageBitmap>(2 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 2
+    }
+
+    fun trim() = memory.evictAll()
     private val gate = Semaphore(2)
 
     suspend fun load(context: Context, uri: String): ImageBitmap? {

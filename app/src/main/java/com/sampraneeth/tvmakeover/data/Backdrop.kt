@@ -25,6 +25,9 @@ object BackdropRenderer {
     // Only the background on screen is kept in memory.
     private var current: Pair<Int, Backdrop>? = null
 
+    /** Home went to the background: the next get draws it again (about a tenth of a second). */
+    fun trim() = synchronized(this) { current = null }
+
     fun get(index: Int): Backdrop {
         val i = ((index % COUNT) + COUNT) % COUNT
         return synchronized(this) {

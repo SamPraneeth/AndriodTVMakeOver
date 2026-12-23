@@ -64,6 +64,23 @@ class MainActivity : ComponentActivity() {
         if (intent.hasCategory(Intent.CATEGORY_HOME)) homePressed.intValue++
     }
 
+    /**
+     * Home is out of sight (another app in front): let go of what can be rebuilt,
+     * posters, the background picture, the pool, saved lookups. They come back
+     * from the TV's disk on return. The Home button helper shares this process
+     * and holds none of them.
+     */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            com.sampraneeth.tvmakeover.data.Images.trim()
+            com.sampraneeth.tvmakeover.data.AppPictures.trim()
+            com.sampraneeth.tvmakeover.data.BackdropRenderer.trim()
+            catalog.trim()
+            runCatching { android.util.Log.i("TVMakeover", "memory: let go of caches (level $level)") }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         LauncherVisibility.onResume()
