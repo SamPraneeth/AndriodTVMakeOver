@@ -9,8 +9,8 @@ The package list used here names 78 of the 138 packages. The other 60 are descri
 ## Groups
 
 - **Safe (11):** extras that nothing else depends on. Removing one only loses that app.
-- **Ask (20):** depends on whether the owner uses it, or removing it may change something visible. Rows marked "not sure what it does" need checking on the TV before any decision.
-- **Keep (47 named, plus the 60 core packages):** removing it could break the home screen, the remote, voice, casting, AirPlay, updates, setup, HDMI inputs, picture and sound settings, or the rollback itself. The owner's own apps are here too. Never removed unless the owner asks.
+- **Ask (19):** depends on whether the owner uses it, or removing it may change something visible. Rows marked "not sure what it does" need checking on the TV before any decision.
+- **Keep (48 named, plus the 60 core packages):** removing it could break the home screen, the remote, voice, casting, AirPlay, updates, setup, HDMI inputs, picture and sound settings, or the rollback itself. The owner's own apps are here too. Never removed unless the owner asks.
 
 ## Safe
 
