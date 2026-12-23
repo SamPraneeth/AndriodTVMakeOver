@@ -46,6 +46,12 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.sampraneeth.tvmakeover.core.ImdbRatings
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.sampraneeth.tvmakeover.core.ConfirmToggle
+import com.sampraneeth.tvmakeover.core.WatchNextRows
+import com.sampraneeth.tvmakeover.core.WatchNextStatus
 import com.sampraneeth.tvmakeover.core.MacCommands
 import com.sampraneeth.tvmakeover.core.Memory
 import com.sampraneeth.tvmakeover.system.CrashLog
@@ -60,8 +66,19 @@ import com.sampraneeth.tvmakeover.system.SystemActions
 import kotlinx.coroutines.delay
 
 @Composable
-fun SettingsScreen(solidPanels: Boolean, hasKeys: Boolean, hasStreamingKey: Boolean, onSolidPanels: (Boolean) -> Unit, onInputs: () -> Unit) {
+fun SettingsScreen(solidPanels: Boolean, hasKeys: Boolean, hasStreamingKey: Boolean, onSolidPanels: (Boolean) -> Unit, onInputs: () -> Unit, focusFirst: Int = 0) {
     val context = LocalContext.current
+    // Opening Settings from the side menu puts the highlight on Picture, the first item (not mid-page on the Home button).
+    val first = remember { FocusRequester() }
+    LaunchedEffect(focusFirst) {
+        if (focusFirst == 0) return@LaunchedEffect
+        repeat(3) {
+            withFrameNanos { }
+            runCatching { first.requestFocus() }
+        }
+    }
+    var bigQr by remember { mutableStateOf<String?>(null) }
+    val qrTile = remember { FocusRequester() }
     Row(
         Modifier.fillMaxSize().padding(start = Tokens.ContentStart, end = Tokens.ContentEnd, top = Tokens.ContentTop, bottom = Tokens.ContentBottom),
         horizontalArrangement = Arrangement.spacedBy(Tokens.TileGap),
@@ -73,7 +90,7 @@ fun SettingsScreen(solidPanels: Boolean, hasKeys: Boolean, hasStreamingKey: Bool
             Gap(10.dp)
             Column(verticalArrangement = Arrangement.spacedBy(Tokens.TileGap)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Tokens.TileGap)) {
-                    Shortcut(Glyph.Picture, "Picture", Modifier.weight(1f)) { SystemActions.openPicture(context) }
+                    Shortcut(Glyph.Picture, "Picture", Modifier.weight(1f).focusRequester(first)) { SystemActions.openPicture(context) }
                     Shortcut(Glyph.Sound, "Sound", Modifier.weight(1f)) { SystemActions.openSound(context) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(Tokens.TileGap)) {
@@ -104,7 +121,8 @@ fun SettingsScreen(solidPanels: Boolean, hasKeys: Boolean, hasStreamingKey: Bool
                 ContinueWatchingRow()
             }
             Gap(12.dp)
-            AboutData(hasKeys, hasStreamingKey)
+            // Takes the highlight like the rows above, so the page scrolls to the bottom.
+            Box(Modifier.fillMaxWidth().tvFocus(12.dp, lift = LIFT_ROW) {}.padding(6.dp)) { AboutData(hasKeys, hasStreamingKey) }
         }
 
         // Scrolls if a TV with large text needs more room, so nothing is cut off at the edge.
@@ -114,9 +132,10 @@ fun SettingsScreen(solidPanels: Boolean, hasKeys: Boolean, hasStreamingKey: Bool
         ) {
             MemoryCard()
             Note(Glyph.Chip, "We can't add memory. It's fixed, so we make room by turning extras off.", Modifier.fillMaxWidth())
-            GoBackCard()
+            GoBackCard(qrTile, onBigQr = { bigQr = it })
         }
     }
+    bigQr?.let { BigQr(it, "Scan with your phone's camera. OK or Back closes it.", returnTo = qrTile) { bigQr = null } }
 }
 
 /**
@@ -137,19 +156,44 @@ private fun HomeButtonRow() {
         }
         HelperStatusLines(enabledOnTv = false, paused = !on)
     } else {
+        // Pausing takes two presses of OK, so a stray OK can't switch it off (see ConfirmToggle).
+        var toggle by remember { mutableStateOf(ConfirmToggle.State(on)) }
+        var now by remember { mutableStateOf(System.currentTimeMillis()) }
+        LaunchedEffect(toggle.armedAt) {
+            if (toggle.armedAt == 0L) return@LaunchedEffect
+            while (toggle.armed(System.currentTimeMillis())) {
+                delay(250)
+                now = System.currentTimeMillis()
+            }
+            now = System.currentTimeMillis()
+        }
+        val armed = toggle.armed(now)
         Row(
             Modifier
                 .fillMaxWidth()
                 .tvFocus(12.dp, lift = LIFT_ROW) {
-                    on = !on
-                    HomeButtonService.setTurnedOn(context, on)
+                    val t = System.currentTimeMillis()
+                    val next = ConfirmToggle.press(toggle.copy(on = on), t)
+                    toggle = next
+                    now = t
+                    if (next.on != on) {
+                        on = next.on
+                        HomeButtonService.setTurnedOn(context, on)
+                    }
                 }
                 .padding(horizontal = 6.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
                 T("Home button opens TV Makeover", 15.sp, weight = FontWeight.SemiBold)
-                T(if (on) "On. Google TV's home flashes for a moment first." else "Paused: Home goes to Google TV.", 13.sp, color = Tokens.TextSecondary)
+                T(
+                    when {
+                        armed -> "Press OK again to pause it. Home would go to Google TV."
+                        on -> "On. Google TV's home flashes for a moment first."
+                        else -> "Paused: Home goes to Google TV. OK turns it back on."
+                    },
+                    13.sp, color = if (armed) Tokens.Amber else Tokens.TextSecondary,
+                )
             }
             Toggle(on = on)
         }
@@ -273,10 +317,8 @@ private fun MemoryCard() {
 
 /** The app can't turn Google's home back on, so it shows the one Mac command and a QR code of it. */
 @Composable
-private fun GoBackCard() {
+private fun GoBackCard(qrTile: FocusRequester, onBigQr: (String) -> Unit) {
     var showStep by remember { mutableStateOf(false) }
-    var bigQr by remember { mutableStateOf(false) }
-    val qrScale by animateFloatAsState(if (bigQr) 1.9f else 1f, tween(Tokens.FOCUS_MS, easing = Tokens.Ease), label = "qr")
     Row(
         Modifier.fillMaxWidth().zIndex(1f).glass(22.dp).padding(18.dp),
         horizontalArrangement = Arrangement.spacedBy(Tokens.TileGap),
@@ -292,16 +334,11 @@ private fun GoBackCard() {
             Gap(2.dp)
             PillButton(if (showStep) "Hide the Mac step" else "Show the Mac step", null) { showStep = !showStep }
         }
+        // OK shows it big in the middle of the screen, over everything (see BigQr).
         Box(
             Modifier
                 .size(64.dp)
-                .zIndex(2f)
-                .graphicsLayer {
-                    scaleX = qrScale
-                    scaleY = qrScale
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)
-                }
-                .tvFocus(8.dp, lift = 1f) { bigQr = !bigQr }
+                .tvFocus(8.dp, lift = 1f, focusRequester = qrTile) { onBigQr(MacCommands.goBackToGoogleHome) }
                 .clip(RoundedCornerShape(8.dp))
                 .background(Color.White)
                 .padding(4.dp),
@@ -335,6 +372,8 @@ private const val NOT_RUNNING_AFTER_S = 3
 private fun VpnCountryRow() {
     val context = LocalContext.current
     var on by remember { mutableStateOf(VpnWatcher.lookupOn(context)) }
+    val vpn by VpnWatcher.state.collectAsState()
+    val lastTry = remember(vpn, on) { VpnWatcher.lastTry(context) }
     SettingToggle(
         "VPN country on Home",
         if (on) "On: asks ${VpnCountry.SERVICE} when the VPN connects. It sees only the TV's internet address."
@@ -344,6 +383,8 @@ private fun VpnCountryRow() {
         on = !on
         VpnWatcher.setLookupOn(context, on)
     }
+    // The last try's time and result (HTTP status, no answer, answer not understood); never the address.
+    if (on) lastTry?.let { T(it, 12.sp, color = Tokens.TextSecondary, modifier = Modifier.padding(start = 6.dp)) }
 }
 
 /** The language listed first for audio on Details, with the services that have it. */
@@ -370,7 +411,7 @@ private fun ImdbFileRow() {
     val catalog = LocalCatalog.current ?: return
     val version by catalog.imdbVersion.collectAsState()
     val resumed by LocalResumed.current
-    Column(Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
+    Column(Modifier.fillMaxWidth().tvFocus(12.dp, lift = LIFT_ROW) {}.padding(horizontal = 6.dp, vertical = 6.dp)) {
         T(remember(version, resumed) { catalog.imdbStatus() }, 13.sp, color = Tokens.TextSecondary, maxLines = 3)
         T(ImdbRatings.CREDIT, 12.sp, color = Tokens.TextSecondary, maxLines = 2)
     }
@@ -381,12 +422,20 @@ private fun ImdbFileRow() {
 private fun ContinueWatchingRow() {
     val context = LocalContext.current
     val resumed by LocalResumed.current
-    val granted = remember(resumed) { WatchNextReader.granted(context) }
-    Column(Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
-        T("Continue watching: ${if (granted) "on" else "off"}", 15.sp, weight = FontWeight.SemiBold)
+    // Which of the three it is: no permission, Android refusing the read, or nothing shared yet.
+    val status = remember(resumed) {
+        val s = if (WatchNextReader.granted(context)) WatchNextReader.lastStatus.takeIf { it != WatchNextStatus.NoPermission } ?: WatchNextStatus.NoneShared
+        else WatchNextStatus.NoPermission
+        s to WatchNextReader.lastCount
+    }
+    Column(Modifier.fillMaxWidth().tvFocus(12.dp, lift = LIFT_ROW) {}.padding(horizontal = 6.dp, vertical = 6.dp)) {
+        T(WatchNextRows.statusLine(status.first, status.second), 15.sp, weight = FontWeight.SemiBold, maxLines = 2)
         T(
-            if (granted) "Shows on Home when apps share what you were watching. Apps that don't share it can't show."
-            else "From the Mac: adb shell pm grant com.sampraneeth.tvmakeover ${WatchNextReader.PERMISSION}",
+            when (status.first) {
+                WatchNextStatus.NoPermission -> "From the Mac: adb shell pm grant com.sampraneeth.tvmakeover ${WatchNextReader.PERMISSION}"
+                WatchNextStatus.Blocked -> "The permission is granted, so this is Android's own limit on this TV."
+                else -> "Pictures come from each app's own picture server or from the app on the TV; titles aren't looked up online."
+            },
             12.sp, color = Tokens.TextSecondary, maxLines = 3,
         )
     }

@@ -1,5 +1,7 @@
 package com.sampraneeth.tvmakeover.ui
 
+import com.sampraneeth.tvmakeover.core.HoverText
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -32,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusProperties
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -181,9 +184,10 @@ fun PillButton(
     white: Boolean = false,
     focusRequester: FocusRequester? = null,
     properties: (FocusProperties.() -> Unit)? = null,
+    onFocus: (Boolean) -> Unit = {},
     onClick: () -> Unit,
 ) {
-    val base = modifier.tvFocus(22.dp, focusRequester = focusRequester, properties = properties, onClick = onClick)
+    val base = modifier.tvFocus(22.dp, focusRequester = focusRequester, properties = properties, onFocus = onFocus, onClick = onClick)
     val styled = if (white) base.clip(RoundedCornerShape(22.dp)).background(Color.White) else base.glass(22.dp)
     Row(
         styled.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -203,6 +207,7 @@ fun PosterCard(
     region: String,
     focusRequester: FocusRequester? = null,
     properties: (FocusProperties.() -> Unit)? = null,
+    onFocus: (Boolean) -> Unit = {},
     onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -210,7 +215,11 @@ fun PosterCard(
         Box(
             Modifier
                 .size(84.dp, 126.dp)
-                .tvFocus(10.dp, focusRequester = focusRequester, properties = properties, onFocus = { focused = it }, onClick = onClick)
+                .hoverInfo(HoverText.title(title)) // the full name, year, score, language and story start
+                .tvFocus(10.dp, focusRequester = focusRequester, properties = properties, onFocus = {
+                    focused = it
+                    onFocus(it)
+                }, onClick = onClick)
                 .clip(RoundedCornerShape(10.dp)),
         ) {
             Poster(title, Modifier.fillMaxSize(), width = 185)
@@ -322,11 +331,14 @@ fun AppTile(
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
     properties: (FocusProperties.() -> Unit)? = null,
+    onFocus: (Boolean) -> Unit = {},
+    info: String? = app.entry.label,
     onClick: () -> Unit,
 ) {
     Column(
         modifier
-            .tvFocus(16.dp, focusRequester = focusRequester, properties = properties, onClick = onClick)
+            .hoverInfo(info)
+            .tvFocus(16.dp, focusRequester = focusRequester, properties = properties, onFocus = onFocus, onClick = onClick)
             .glass(16.dp)
             .padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -381,6 +393,7 @@ fun TrendingCard(
     val imdb = title.scores?.let { Ratings.badges(it, Place.Row).firstOrNull()?.value }
     Row(
         modifier
+            .hoverInfo(HoverText.title(title))
             .tvFocus(16.dp, lift = LIFT_ROW, focusRequester = focusRequester, properties = properties, onClick = onClick)
             .glass(16.dp)
             .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -428,3 +441,45 @@ fun CodeBox(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun Gap(h: Dp) = Spacer(Modifier.height(h))
+
+/**
+ * A phone code shown big in the middle of the screen, over everything (a popup,
+ * so no card or side menu cuts it). OK or Back closes it.
+ */
+@Composable
+fun BigQr(text: String, caption: String, returnTo: FocusRequester? = null, onClose: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    // Closing puts the highlight back on the small code.
+    val close = {
+        onClose()
+        runCatching { returnTo?.requestFocus() }
+        Unit
+    }
+    androidx.compose.ui.window.Popup(
+        alignment = Alignment.Center,
+        onDismissRequest = close,
+        properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+    ) {
+        LaunchedEffect(Unit) {
+            repeat(3) {
+                androidx.compose.runtime.withFrameNanos { }
+                runCatching { focus.requestFocus() }
+            }
+        }
+        Column(
+            Modifier
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xF20B1020))
+                .padding(24.dp)
+                .focusRequester(focus)
+                .tvFocus(24.dp, lift = 1f, onClick = close),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(Modifier.size(300.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(14.dp)) {
+                QrCode(text, Modifier.fillMaxSize())
+            }
+            T(caption, 15.sp, maxLines = 2)
+        }
+    }
+}

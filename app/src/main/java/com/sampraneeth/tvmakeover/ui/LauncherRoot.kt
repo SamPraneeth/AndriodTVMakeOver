@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -92,7 +93,7 @@ private fun Launcher(repo: AppRepository, catalog: CatalogRepository, resumed: S
             value = withContext(Dispatchers.IO) { TvInputs.load(context) }
         }
         reload()
-        // Keep "Nothing plugged in" and names current while the launcher is open.
+        // Keep input states (Ready, Asleep, Off) and names current while the launcher is open.
         val changes = Channel<Unit>(Channel.CONFLATED)
         val callback = TvInputs.watch(context) { changes.trySend(Unit) }
         try {
@@ -122,7 +123,12 @@ private fun Launcher(repo: AppRepository, catalog: CatalogRepository, resumed: S
     val trendingRaw by produceState<List<Title>>(emptyList(), freshStart) { value = catalog.trending() }
     // A new copy of IMDb's file: Home shows its scores without a restart (same titles, new scores).
     val imdbVersion by catalog.imdbVersion.collectAsState()
-    val shownPicks by produceState(picks, picks, imdbVersion) { value = picks?.let { catalog.rescore(it) } }
+    val shownPicks by produceState(picks, picks, imdbVersion) {
+        val rescored = picks?.let { catalog.rescore(it) }
+        value = rescored
+        // Rotten Tomatoes and Metacritic for what's on screen only.
+        if (rescored != null) value = catalog.fillScores(rescored)
+    }
     val trending by produceState(trendingRaw, trendingRaw, imdbVersion) { value = catalog.rescore(trendingRaw) }
     // VPN line and Continue watching: looked at again each time the launcher comes to the front.
     val appContext = LocalContext.current.applicationContext
@@ -150,6 +156,8 @@ private fun Launcher(repo: AppRepository, catalog: CatalogRepository, resumed: S
     val userMoved = remember { mutableStateOf(false) }
     var detailsFrom by remember { mutableStateOf(Page.Home) }
     var focusSearchKeys by remember { mutableStateOf(false) }
+    /** Bumped when Apps or Settings opens from the side menu: the page focuses its first item. */
+    var pageFocus by remember { mutableIntStateOf(0) }
     val search = remember { SearchState() }
     val progress by animateFloatAsState(
         if (homeLower) 1f else 0f,
@@ -211,6 +219,8 @@ private fun Launcher(repo: AppRepository, catalog: CatalogRepository, resumed: S
             }
             BackAction.ScrollHomeToTop -> {
                 nav = NavItem.Home
+                // Arrows were pressed to get down here; clear that, or Home would leave focus where it is.
+                userMoved.value = false
                 pending = HomeTarget.FirstPoster
             }
             BackAction.StayOnHome, BackAction.Exit -> Unit
@@ -218,6 +228,7 @@ private fun Launcher(repo: AppRepository, catalog: CatalogRepository, resumed: S
     }
 
     val moviePage = page == Page.Home || page == Page.Details
+    val hoverInfo = remember { HoverInfoState() }
     val blur = rememberUpdatedState(if (moviePage) backdrop?.blurred else null)
 
     CompositionLocalProvider(
@@ -227,6 +238,7 @@ private fun Launcher(repo: AppRepository, catalog: CatalogRepository, resumed: S
         LocalBackdropBlur provides blur,
         LocalResumed provides resumed,
         LocalCatalog provides catalog,
+        LocalHoverInfo provides hoverInfo,
     ) {
         Box(
             Modifier
@@ -278,8 +290,9 @@ private fun Launcher(repo: AppRepository, catalog: CatalogRepository, resumed: S
                     onOpen = ::open,
                 )
                 Page.Details -> details?.let { DetailsScreen(it, catalog.region, catalog, onBack = ::closeDetails) }
-                Page.Apps -> AppsScreen(apps)
+                Page.Apps -> AppsScreen(apps, focusFirst = pageFocus)
                 Page.Settings -> SettingsScreen(
+                    focusFirst = pageFocus,
                     solidPanels = solid,
                     hasKeys = catalog.hasKeys,
                     hasStreamingKey = catalog.hasStreamingKey,
@@ -303,12 +316,16 @@ private fun Launcher(repo: AppRepository, catalog: CatalogRepository, resumed: S
                         else -> {
                             details = null
                             page = item.page
+                            // The highlight moves to the page's first item, not left on the side menu.
+                            if (item.page == Page.Search) focusSearchKeys = true else pageFocus++
                         }
                     }
                 },
                 modifier = Modifier.align(Alignment.CenterStart).padding(start = Tokens.RailStart),
             )
             ClockPill(Modifier.align(Alignment.TopEnd).padding(top = Tokens.ContentTop, end = Tokens.ContentEnd))
+            // The facts a cut-off name or a bare icon leaves out, at the bottom, inside the safe margin.
+            HoverInfoBar(hoverInfo, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp))
         }
     }
 }

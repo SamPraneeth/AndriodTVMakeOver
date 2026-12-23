@@ -22,6 +22,7 @@ import com.sampraneeth.tvmakeover.core.StreamLink
 import com.sampraneeth.tvmakeover.core.Kind
 import com.sampraneeth.tvmakeover.core.OmdbJson
 import com.sampraneeth.tvmakeover.core.Picks
+import com.sampraneeth.tvmakeover.core.PickRotation
 import com.sampraneeth.tvmakeover.core.Regions
 import com.sampraneeth.tvmakeover.core.Title
 import com.sampraneeth.tvmakeover.core.TitleCodec
@@ -127,19 +128,105 @@ class CatalogRepository private constructor(private val context: Context) {
             val shuffled = Picks.choose(SampleMovies.all, max = 13, seed = seed, exclude = exclude)
             return@withContext if (shuffled.isEmpty()) samples(Source.NoKeys) else HomePicks(shuffled.first(), shuffled.drop(1), Source.NoKeys)
         }
-        val cached = readTimed(poolFile)
-        val pool = when {
-            cached == null || cached.second.isEmpty() -> fetchPool()
-            CacheRule.fresh(cached.first, now(), CacheRule.PICKS_MS) -> cached.second
-            else -> {
-                // Show the saved pool at once (Home ready fast) and refresh it for next time.
-                refreshInBackground()
-                cached.second
+        val cached = readPool()
+        val pool = if (cached == null || cached.second.isEmpty()) fetchPool() else cached.second
+        refreshPoolRegionsOnce(pool)
+        val started = now()
+        val scored = scoredPool(pool)
+        // Grows the pool in the background (TMDB only, scored from IMDb's file), adding to it.
+        if (cached == null || !CacheRule.fresh(cached.first, now(), CacheRule.PICKS_MS) || PickRotation.summaryUsable(scored) < POOL_TARGET) growPoolInBackground()
+        val shown = shownTitles()
+        val r = PickRotation.choose(scored, shown, exclude, seed)
+        if (r.picks.isEmpty()) return@withContext samples(Source.Offline)
+        saveShown(PickRotation.record(shown, r.picks, now(), scored.map { it.key }.toSet()))
+        runCatching { android.util.Log.i(LOG_TAG, "picks: ${PickRotation.summary(scored)}, ${r.filledBelowRule} below 7.5 to fill the row, ${now() - started} ms") }
+        HomePicks(r.picks.first(), r.picks.drop(1), Source.Real)
+    }
+
+    // ---- Home's pool: grows in the background, scored from IMDb's file ----
+
+    @Volatile private var scoredCache: Triple<Int, Long, List<Title>>? = null
+
+    /** The pool with IMDb's scores, worked out once per pool and per copy of the file. */
+    private fun scoredPool(pool: List<Title>): List<Title> {
+        val v = imdb.version.value
+        scoredCache?.let { (id, ver, list) -> if (id == System.identityHashCode(pool) && ver == v) return list }
+        return pool.map(imdb::apply).also { scoredCache = Triple(System.identityHashCode(pool), v, it) }
+    }
+
+    /** The saved pool, read from the TV once and kept in memory (Refresh stays quick with a big pool). */
+    @Volatile private var poolMemory: Pair<Long, List<Title>>? = null
+    private fun readPool(): Pair<Long, List<Title>>? = poolMemory ?: readTimed(poolFile)?.also { poolMemory = it }
+    private fun writePool(list: List<Title>) {
+        writeTimed(poolFile, list)
+        poolMemory = now() to list
+    }
+
+    private val shownFile get() = File(dir, "shown.txt")
+    @Volatile private var shownMemory: Map<String, Long>? = null
+    private fun shownTitles(): Map<String, Long> = shownMemory ?: PickRotation.decode(runCatching { shownFile.takeIf { it.exists() }?.readText() }.getOrNull()).also { shownMemory = it }
+    private fun saveShown(m: Map<String, Long>) {
+        shownMemory = m
+        background.launch { writeAtomic(shownFile, PickRotation.encode(m)) }
+    }
+
+    private var growing: Job? = null
+
+    private fun growPoolInBackground() {
+        synchronized(this) {
+            if (growing?.isActive == true) return
+            growing = background.launch { growPool() }
+        }
+    }
+
+    /**
+     * Adds up to [GROW_PER_RUN] new titles: the next TMDB discover page for each
+     * language, movies and series in turn, then one TMDB details call per new title
+     * (its IMDb id and where to watch; saved, so never asked again). No OMDb here:
+     * scores come from IMDb's file. One TMDB call at a time, a quarter second apart.
+     */
+    private suspend fun growPool() = poolLock.withLock {
+        val pool = LinkedHashMap<String, Title>()
+        readPool()?.second?.forEach { pool[it.key] = it }
+        var added = 0
+        val slots = CatalogUrls.languages.flatMap { lang -> listOf(Kind.Movie, Kind.Series).map { lang to it } }
+        for ((lang, kind) in slots) {
+            if (added >= GROW_PER_RUN || pool.size >= POOL_MAX) break
+            val key = "pool_page_${lang}_${kind.name}"
+            val page = prefs.getInt(key, 1)
+            delay(250)
+            val found = Http.text(urls.discover(kind, lang, page))?.let { TmdbJson.results(it, kind) } ?: continue
+            prefs.edit().putInt(key, if (found.isEmpty() || page >= POOL_PAGES) 1 else page + 1).apply()
+            for (t in found) {
+                if (added >= GROW_PER_RUN || pool.size >= POOL_MAX) break
+                if (t.key in pool) continue
+                delay(250)
+                val d = cachedEntry(t)?.second ?: Http.text(urls.details(t.kind, t.id))?.let { TmdbJson.details(it, t.kind, keepRegions) }?.let { d ->
+                    t.copy(
+                        posterPath = t.posterPath ?: d.posterPath, backdropPath = t.backdropPath ?: d.backdropPath,
+                        overview = t.overview.ifBlank { d.overview.orEmpty() }, genres = t.genres.ifEmpty { d.genres },
+                        runtime = d.runtime, imdbId = d.imdbId, offers = d.offers, spokenLanguages = d.spokenLanguages,
+                    )
+                } ?: continue
+                if (d.imdbId == null) continue
+                pool[d.key] = d
+                added++
             }
         }
-        refreshPoolRegionsOnce(pool)
-        val chosen = Picks.choose(pool.map(imdb::apply), max = 13, seed = seed, exclude = exclude) // a new random set every start
-        if (chosen.isEmpty()) samples(Source.Offline) else HomePicks(chosen.first(), chosen.drop(1), Source.Real)
+        if (added > 0) {
+            writePool(pool.values.toList())
+            runCatching { android.util.Log.i(LOG_TAG, "pool grew by $added: ${PickRotation.summary(pool.values.map(imdb::apply))}") }
+        } else {
+            // Nothing new this time: mark the pool fresh so it isn't asked again for 6 hours.
+            readPool()?.second?.takeIf { it.isNotEmpty() }?.let { writePool(it) }
+        }
+    }
+
+    /** Rotten Tomatoes and Metacritic for the titles on screen only (OMDb, inside its daily limit; saved after). */
+    suspend fun fillScores(p: HomePicks): HomePicks = withContext(Dispatchers.IO) {
+        val all = listOfNotNull(p.tonight) + p.row
+        val done = all.map { t -> if (t.scores?.rottenTomatoes != null || t.scores?.metacritic != null) t else enrich(t) }
+        HomePicks(done.firstOrNull(), done.drop(1), p.source)
     }
 
     suspend fun trending(): List<Title> = withContext(Dispatchers.IO) {
@@ -464,6 +551,24 @@ class CatalogRepository private constructor(private val context: Context) {
         return AudioIndex.mark(audioIndex().entries[t.key], audioLanguage, region) { VpnCountry.name(it) }
     }
 
+    /** From the saved audio list (no lookups): does this service list [audioLanguage] for the title in [country]? */
+    fun indexHasAudio(t: Title, country: String, offer: com.sampraneeth.tvmakeover.core.WatchOffer, audioLanguage: String): Boolean {
+        val e = audioIndex().entries[t.key] ?: return false
+        val name = offer.providerName.lowercase(Locale.US).filter { it.isLetterOrDigit() }.removeSuffix("plus")
+        return e.services.any { s ->
+            s.country.equals(country, ignoreCase = true) &&
+                s.audios.any { it.equals(audioLanguage, ignoreCase = true) } &&
+                s.service.lowercase(Locale.US).filter { it.isLetterOrDigit() }.removeSuffix("plus").let { n -> n.isNotEmpty() && (n.contains(name) || name.contains(n)) }
+        }
+    }
+
+    /** Whether the TV has a network that offers internet right now. */
+    fun online(): Boolean = runCatching {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }.getOrDefault(true)
+
     fun audioIndexProgress(audioLanguage: String): String =
         if (!hasStreamingKey) "Audio list: off (no Streaming Availability key)." else AudioIndex.progress(audioIndex(), audioLanguage) { SimpleDateFormat("MMM d, HH:mm", Locale.US).format(Date(it)) }
 
@@ -527,7 +632,7 @@ class CatalogRepository private constructor(private val context: Context) {
         prefs.edit().putInt("pool_regions", Regions.VERSION).apply()
         background.launch {
             val refreshed = enrichAll(pool)
-            poolLock.withLock { writeTimed(poolFile, refreshed) }
+            poolLock.withLock { writePool(refreshed) }
         }
     }
 
@@ -540,7 +645,7 @@ class CatalogRepository private constructor(private val context: Context) {
 
     /** One pool fetch at a time; a second caller waits and reuses the first's result. */
     private suspend fun fetchPool(): List<Title> = poolLock.withLock {
-        readTimed(poolFile)?.takeIf { CacheRule.fresh(it.first, now(), CacheRule.PICKS_MS) && it.second.isNotEmpty() }?.let { return it.second }
+        readPool()?.takeIf { CacheRule.fresh(it.first, now(), CacheRule.PICKS_MS) && it.second.isNotEmpty() }?.let { return it.second }
         coroutineScope {
             val rnd = Random(now())
             val candidates = CatalogUrls.languages.flatMap { lang ->
@@ -559,7 +664,7 @@ class CatalogRepository private constructor(private val context: Context) {
             val enriched = enrichAll(candidates)
             // Keep the pool only if enough titles pass the rating rules; otherwise
             // (scores missing, the daily limit reached) try again next start.
-            if (Picks.choose(enriched, max = 13, seed = 0).size >= MIN_POOL_PICKS) writeTimed(poolFile, enriched)
+            if (Picks.choose(enriched, max = 13, seed = 0).size >= MIN_POOL_PICKS) writePool(enriched)
             enriched
         }
     }
@@ -660,6 +765,11 @@ class CatalogRepository private constructor(private val context: Context) {
 
     companion object {
         private const val MIN_POOL_PICKS = 6
+        /** Aim for this many titles that pass 7.5+ and 200 votes. */
+        private const val POOL_TARGET = 300
+        private const val POOL_MAX = 900
+        private const val POOL_PAGES = 10
+        private const val GROW_PER_RUN = 120
         private const val OMDB_DAILY_LIMIT = 900
         private const val FAILED_MS = 12L * 60 * 60 * 1000
         private const val LINKS_MS = 7L * 24 * 60 * 60 * 1000

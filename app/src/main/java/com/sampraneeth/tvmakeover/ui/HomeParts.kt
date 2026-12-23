@@ -1,5 +1,11 @@
 package com.sampraneeth.tvmakeover.ui
 
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.ImageBitmap
+import com.sampraneeth.tvmakeover.core.EditSession
+import com.sampraneeth.tvmakeover.core.HoverText
+import com.sampraneeth.tvmakeover.data.rememberAppPicture
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +49,7 @@ fun VpnLine(vpn: VpnState) {
         Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(if (vpn.on) Tokens.Ring else Color.White.copy(alpha = 0.3f)))
         val country = vpn.country.takeIf { vpn.on }
         if (country != null && country in com.sampraneeth.tvmakeover.core.Regions.shown) Flag(country)
-        T(VpnCountry.line(vpn.on, country), 13.sp, weight = FontWeight.SemiBold, color = if (vpn.on) Tokens.Text else Tokens.TextSecondary)
+        T(VpnCountry.line(vpn.on, country, vpn.finding, vpn.unknown), 13.sp, weight = FontWeight.SemiBold, color = if (vpn.on) Tokens.Text else Tokens.TextSecondary)
     }
 }
 
@@ -55,10 +61,12 @@ fun IconTile(
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
     properties: (FocusProperties.() -> Unit)? = null,
+    info: String? = null,
     onClick: () -> Unit,
 ) {
     Column(
         modifier
+            .hoverInfo(info)
             .tvFocus(16.dp, focusRequester = focusRequester, properties = properties, onClick = onClick)
             .glass(16.dp)
             .padding(horizontal = 8.dp, vertical = 10.dp),
@@ -86,31 +94,30 @@ fun PlayStoreTile(installed: LauncherApp?, modifier: Modifier = Modifier, proper
  */
 @Composable
 fun EditAppsRow(
-    installed: List<String>,
-    saved: List<String>?,
+    session: EditSession,
     byPackage: Map<String, LauncherApp>,
     done: FocusRequester,
     upTo: FocusProperties.() -> Unit,
-    onChange: (List<String>) -> Unit,
+    onChange: (EditSession) -> Unit,
     onDone: () -> Unit,
 ) {
-    T("OK shows or hides an app on Home. The arrows under an app move it.", 12.sp, color = Tokens.TextSecondary)
+    T("OK shows or hides an app on Home. The arrows under an app move it. Back or Done finishes.", 12.sp, color = Tokens.TextSecondary)
     ScrollRow(spacing = Tokens.TileGap, vertical = 14.dp) {
-        IconTile(Glyph.Check, "Done", Modifier.size(96.dp, 72.dp), focusRequester = done, properties = upTo, onClick = onDone)
-        HomeApps.editList(installed, saved).forEach { (pkg, shown) ->
+        IconTile(Glyph.Check, "Done", Modifier.size(96.dp, 72.dp), focusRequester = done, properties = upTo, info = "Finish editing your apps (Back does the same)", onClick = onDone)
+        session.order.forEach { pkg ->
             val app = byPackage[pkg] ?: return@forEach
-            Column(Modifier.width(116.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                AppTile(app, Modifier.size(116.dp, 72.dp).alpha(if (shown) 1f else 0.45f), properties = upTo) {
-                    onChange(HomeApps.toggle(installed, saved, pkg))
-                }
-                if (shown) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SmallArrow(Glyph.ChevronLeft) { onChange(HomeApps.move(installed, saved, pkg, -1)) }
-                        T("On Home", 11.sp, color = Tokens.TextSecondary)
-                        SmallArrow(Glyph.ChevronRight) { onChange(HomeApps.move(installed, saved, pkg, 1)) }
+            val shown = pkg in session.shown
+            // Keyed by app, so the highlight stays on the app (or its arrow) when it moves.
+            key(pkg) {
+                Column(Modifier.width(116.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AppTile(app, Modifier.size(116.dp, 72.dp).alpha(if (shown) 1f else 0.45f), properties = upTo, info = "${app.entry.label}: OK ${if (shown) "hides it from" else "shows it on"} Home") {
+                        onChange(session.toggle(pkg))
                     }
-                } else {
-                    T("Hidden", 11.sp, color = Tokens.TextSecondary)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SmallArrow(Glyph.ChevronLeft, "Move ${app.entry.label} one place left") { onChange(session.move(pkg, -1)) }
+                        T(if (shown) "On Home" else "Hidden", 11.sp, color = Tokens.TextSecondary)
+                        SmallArrow(Glyph.ChevronRight, "Move ${app.entry.label} one place right") { onChange(session.move(pkg, 1)) }
+                    }
                 }
             }
         }
@@ -118,21 +125,22 @@ fun EditAppsRow(
 }
 
 @Composable
-private fun SmallArrow(glyph: Glyph, onClick: () -> Unit) {
+private fun SmallArrow(glyph: Glyph, info: String, onClick: () -> Unit) {
     Box(
-        Modifier.tvFocus(10.dp, lift = LIFT_ROW, onClick = onClick).glass(10.dp, light = true).padding(5.dp),
+        Modifier.hoverInfo(info).tvFocus(10.dp, lift = LIFT_ROW, onClick = onClick).glass(10.dp, light = true).padding(5.dp),
         contentAlignment = Alignment.Center,
     ) { Icon(glyph, 12.dp) }
 }
 
 /** One Continue watching card: the app's own picture when it gives one we can load, the title, and how far in. */
 @Composable
-fun WatchNextCard(item: WatchNextItem, appName: String?, onClick: () -> Unit) {
-    val poster by rememberImage(WatchNextRows.loadablePoster(item.posterUri))
+fun WatchNextCard(item: WatchNextItem, appName: String?, appIcon: ImageBitmap?, onClick: () -> Unit) {
+    val poster by rememberAppPicture(item.posterUri)
     Column(Modifier.width(168.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(
             Modifier
                 .size(168.dp, 95.dp)
+                .hoverInfo(HoverText.watchNext(item.title, appName, item.progress))
                 .tvFocus(12.dp, onClick = onClick)
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color.White.copy(alpha = 0.08f)),
@@ -140,8 +148,11 @@ fun WatchNextCard(item: WatchNextItem, appName: String?, onClick: () -> Unit) {
             val img = poster
             if (img != null) {
                 Image(img, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            } else if (appIcon != null) {
+                // No picture: the app's icon; the title shows once, under the card.
+                Image(appIcon, contentDescription = null, modifier = Modifier.align(Alignment.Center).size(40.dp).clip(RoundedCornerShape(10.dp)))
             } else {
-                T(item.title, 14.sp, weight = FontWeight.Bold, maxLines = 3, modifier = Modifier.padding(10.dp))
+                Icon(Glyph.Play, 28.dp, Modifier.align(Alignment.Center))
             }
             item.progress?.let { p ->
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.25f))) {

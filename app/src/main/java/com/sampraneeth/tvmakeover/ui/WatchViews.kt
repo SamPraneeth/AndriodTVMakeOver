@@ -62,10 +62,12 @@ fun WatchChip(
     offer: WatchOffer,
     focusRequester: FocusRequester? = null,
     properties: (androidx.compose.ui.focus.FocusProperties.() -> Unit)? = null,
+    info: String? = null,
     onClick: () -> Unit,
 ) {
     Row(
         Modifier
+            .hoverInfo(info)
             .tvFocus(20.dp, focusRequester = focusRequester, properties = properties, onClick = onClick)
             .glass(20.dp, light = true)
             .padding(start = 5.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),

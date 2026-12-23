@@ -222,7 +222,7 @@ object TopList {
         ScoreOutcome.NotRatedYet -> "No IMDb score yet: not enough votes on IMDb"
         ScoreOutcome.NotOnImdb -> "Not found on IMDb"
         ScoreOutcome.LookupFailed -> "IMDb score didn't load; trying again soon"
-        ScoreOutcome.DailyLimit -> "Daily IMDb lookups used up; more tomorrow"
+        ScoreOutcome.DailyLimit -> Wording.USED_UP
         else -> "No IMDb score yet"
     }
 
@@ -251,6 +251,7 @@ object TopList {
         limitHit: Boolean,
         currentYear: Int,
         language: LanguageChoice? = null,
+        online: Boolean = true,
     ): String {
         val what = listOfNotNull(language?.takeIf { it.code != null }?.label, g.name.takeIf { g != GenreBrowse.ALL }, kind.plural).joinToString(" ")
         val floor = NumberFormat.getIntegerInstance(Locale.US).format(minVotes(choice, currentYear, language?.code))
@@ -264,6 +265,8 @@ object TopList {
             loading && total == 0 -> "Finding $what, $span"
             loading -> "Getting IMDb scores, $done of $total"
             !hasKeys -> "Sample titles. Add your TMDB and OMDb keys for real ones."
+            count == 0 && !online -> Wording.NO_INTERNET
+            count == 0 && limitHit -> Wording.USED_UP
             choice == YearChoice.Last12 && count == 0 -> "No $what in the last 12 months yet.$more"
             choice == YearChoice.Last12 -> "$what, $span, best IMDb score first$more"
             count == 0 -> "No $what, $span, with $floor+ IMDb votes yet.$more"

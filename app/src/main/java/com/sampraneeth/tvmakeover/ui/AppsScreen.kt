@@ -21,6 +21,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,8 +49,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun AppsScreen(apps: List<LauncherApp>) {
+fun AppsScreen(apps: List<LauncherApp>, focusFirst: Int = 0) {
     val context = LocalContext.current
+    val first = remember { FocusRequester() }
+    LaunchedEffect(focusFirst) {
+        if (focusFirst == 0) return@LaunchedEffect
+        repeat(3) {
+            withFrameNanos { }
+            runCatching { first.requestFocus() }
+        }
+    }
     val repo = remember { ExtrasRepository(context) }
     var extras by remember { mutableStateOf<List<ExtraRow>?>(null) }
     val scope = rememberCoroutineScope()
@@ -77,7 +88,7 @@ fun AppsScreen(apps: List<LauncherApp>) {
             ) {
                 // Add apps from the Google Play Store (its own icon from the TV).
                 item(key = "play-store-tile") {
-                    PlayStoreTile(apps.firstOrNull { it.entry.packageName == HomeApps.PLAY_STORE }, Modifier.fillMaxWidth().height(74.dp)) {
+                    PlayStoreTile(apps.firstOrNull { it.entry.packageName == HomeApps.PLAY_STORE }, Modifier.fillMaxWidth().height(74.dp).focusRequester(first)) {
                         playNote = if (SystemActions.launchApp(context, HomeApps.PLAY_STORE, quiet = true)) null else "The Play Store didn't open on this TV."
                     }
                 }

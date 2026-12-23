@@ -1,6 +1,6 @@
 # Launcher (phase 3, with the movie data from phase 4)
 
-Status: **round 9** (Refresh icon, editable apps row, Play Store tile, By year, language filter, VPN line, microphone, Continue watching, audio from every country on Details), not yet built into an APK here or tried on the TV. "Set as home" doesn't take on Google TV; the Home button helper and the safe path are below.
+Status: **round 10** (IMDb file fix, remote and focus fixes, Refresh pool, VPN country retries, hover info, input states), not yet built into an APK here or tried on the TV. Round 9 with the IMDb file runs on the TV. "Set as home" doesn't take on Google TV; the Home button helper and the safe path are below.
 
 ## What changed in round 9
 
@@ -8,7 +8,7 @@ Status: **round 9** (Refresh icon, editable apps row, Play Store tile, By year, 
 - **Refresh** is now an icon beside Tonight's pick's title (its name shows on focus). Down from Refresh, Watch on or Details goes to the first pick in Picks for you, not past it to Your apps.
 - **Your apps row:** after your apps come three tiles: **All apps** (opens the Apps page), **Google Play Store** (its own icon from the TV; if it doesn't open, the row says so) and **Edit**. Edit lets you show or hide apps with OK and move a shown app with the arrows under it. Saved on the TV; until you edit, the row shows the same apps as before. An app you uninstall drops out; a new app stays in All apps until you add it. The Play Store tile is also first on the Apps page.
 - **VPN line** on the right side, above the countries: "VPN on, India" with a flag, "VPN on", or "VPN off". It's checked when the network changes and each time Home comes back to the front. It shows any VPN app (Android doesn't say which). If TV Makeover is left out of the VPN in Surfshark's Bypasser, it shows "VPN off". The country is **off to start**: Settings → "VPN country on Home" turns it on, and then TV Makeover asks **country.is** (free, no key or account, https; it sees only the TV's internet address) each time the VPN connects or changes server. With a country, that country moves first in where to watch, if it's one of the five.
-- **Continue watching** (in the lower part of Home, after Your apps): Android's Watch Next list, newest first, from apps that share it with Android TV. OK opens the title in its app. Off until you allow it from the Mac (below). Apps that don't share their list can't show; tv-lead read that Netflix stopped sharing with Google TV (not checked here), and YouTube isn't confirmed. Nothing leaves the TV.
+- **Continue watching** (in the lower part of Home, after Your apps): Android's Watch Next list, newest first, from apps that share it with Android TV. OK opens the title in its app. Off until you allow it from the Mac (below). Apps that don't share their list can't show. Netflix does share its list on this TV, with progress bars. Each card shows the picture the app itself gave Android: an https picture is fetched from that app's own picture server, a content:// picture is read from the app on the TV, and nothing is looked up by title. With no picture the card shows the app's icon and the title once. Settings says which it is when the row is empty: no permission, Android refusing the read, or nothing shared yet.
 
 **Search**
 - The big search bar can be reached and pressed from every tab; pressing it goes to By name and the keyboard.
@@ -49,6 +49,25 @@ How the list fills:
 - Settings shows when it last updated, how many titles, the space used, the download size and time, and IMDb's credit line: "Information courtesy of IMDb (https://www.imdb.com). Used with permission."
 - The real file size, download time and space used haven't been measured; the TV shows them in Settings and in `adb logcat -s TVMakeover` (a line starting `imdb file:`, with the memory peak and the app's memory limit).
 - The file is never part of the repo.
+
+## What changed in round 10
+
+All from the TV and tv-reviewer's remote test (Dec 23):
+
+- **IMDb file:** IMDb's rows are in text order, not number order, so the TV refused the file. Any order works now (see "IMDb scores" above). A failed try is tried again after 5 minutes, then 30 minutes, 2 hours, 6 hours, then every 12 hours; a new install starts that count over.
+- **Back in the lower half of Home** goes up to the posters.
+- **Edit apps:** the highlight stays on the app you're editing; OK hides or shows only that app, and it keeps its place until Done; the arrows move it one place each press; Done or Back finishes, and the highlight lands on Edit.
+- **Highlight:** Up from a pick goes to Tonight's pick. Rows remember the last item. Opening Search, Apps or Settings from the side menu puts the highlight on the page's first item. Pausing the Home button now takes two presses of OK within 4 seconds; turning it on is one press.
+- **Watch button** (Details' "Open in" and Home's Watch on): a service with your language first, in the VPN's country when the VPN is on and its country is known, then the TV's own country, then any country (a film listed only in India still gets a button). VPN on with the country unknown: the TV's country first. Title on no service in the VPN's country: the next country.
+- **Settings:** every row takes the highlight, so the page scrolls to the bottom.
+- **Phone codes** (IMDb page, the Mac step) open big in the middle of the screen, over everything; OK or Back closes them.
+- **Lists:** Down from an empty list and Right from a row's last poster stay put. By year opens on Last 12 months.
+- **Wording:** "No internet" and "Today's lookups are used up. More tomorrow." instead of "Nothing found".
+- **Scores** wrap to a second line on Home and in the search preview instead of being cut.
+- **Refresh:** Home's pool now grows in the background (TMDB pages for your 7 languages, movies and series, up to 120 new titles a run, one TMDB call at a time), aiming for 300+ titles that pass IMDb 7.5+ and 200 votes, scored from IMDb's file. Each press gives a full row and a new Tonight's pick: titles never shown first, then the ones shown longest ago, remembered across restarts. If fewer than a row pass the rule, the best of the rest fill in. Rotten Tomatoes and Metacritic are looked up only for what's on screen. The log line `picks:` gives the pool size and usable count per language.
+- **VPN country:** waits for Android to check the VPN (up to 8 seconds), asks country.is over the VPN itself, and tries again after 3, 10, 30 and 60 seconds, then once each time Home comes back (at least a minute apart). Home says "VPN on, finding country" or "VPN on, country unknown". Settings shows the last try's time and result (never the address).
+- **Hover info:** a line at the bottom of the screen gives what a cut-off name or a bare icon leaves out: the full name, year, IMDb score, language and story start on posters and search rows; service, country, included, rent or buy and your language (when the saved list knows it) on Watch on; and what Refresh, the mic, Edit, All apps, the edit arrows and Continue watching cards do. In By genre and By year the strip under the grid adds the story start. The side menu and Search's tabs show one line about each tab.
+- **Inputs:** each input says Ready, Asleep, or Off or not connected (a console that's off can look unplugged, so it never says "Nothing plugged in"). A name the TV lists for a device on an HDMI port (a console over HDMI-CEC) becomes the title, with the port under it, and is remembered for that port. HDMI 1, 2, 3, then AV. AV doesn't say "Ready", since it can read connected with nothing in it. Tiles change while Home is open.
 
 ### Your steps for round 9 (from the Mac, after your yes)
 

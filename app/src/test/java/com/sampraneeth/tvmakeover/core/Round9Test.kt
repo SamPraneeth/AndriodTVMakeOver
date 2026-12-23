@@ -46,8 +46,8 @@ class Round9Test {
         assertEquals(listOf("show a", "Film B"), out.map { it.title })
         assertEquals(0.5f, out[1].progress)
         assertNull(out[0].progress)
-        assertEquals("https://x/b.jpg", WatchNextRows.loadablePoster("https://x/b.jpg"))
-        assertNull(WatchNextRows.loadablePoster("content://tv/1"))
+        assertEquals(WatchNextRows.PictureSource.Https, WatchNextRows.pictureSource("https://x/b.jpg"))
+        assertEquals(WatchNextRows.PictureSource.Content, WatchNextRows.pictureSource("content://tv/1"))
     }
 
     @Test
