@@ -64,6 +64,7 @@ import com.sampraneeth.tvmakeover.core.HomeHelper
 import com.sampraneeth.tvmakeover.system.HomeButtonService
 import com.sampraneeth.tvmakeover.system.SystemActions
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 @Composable
 fun SettingsScreen(solidPanels: Boolean, hasKeys: Boolean, hasStreamingKey: Boolean, onSolidPanels: (Boolean) -> Unit, onInputs: () -> Unit, focusFirst: Int = 0) {
@@ -210,8 +211,10 @@ private fun HomeButtonRow() {
 private fun HelperStatusLines(enabledOnTv: Boolean, paused: Boolean) {
     val context = LocalContext.current
     var tick by remember { mutableStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (true) {
+    val resumed by LocalResumed.current
+    // Ticks only while Settings is on screen and the launcher is in front.
+    LaunchedEffect(resumed) {
+        while (resumed) {
             delay(1_000)
             tick++
         }
@@ -282,6 +285,7 @@ private fun Shortcut(glyph: Glyph, label: String, modifier: Modifier, external: 
 private fun MemoryCard() {
     val context = LocalContext.current
     var percent by remember { mutableIntStateOf(-1) }
+    var appMb by remember { mutableIntStateOf(-1) }
     val resumed by LocalResumed.current
     LaunchedEffect(resumed) {
         if (!resumed) return@LaunchedEffect
@@ -290,6 +294,10 @@ private fun MemoryCard() {
             val info = ActivityManager.MemoryInfo()
             am.getMemoryInfo(info)
             percent = Memory.percentUsed(info.totalMem, info.availMem)
+            // TV Makeover's own share (its whole process, the Home button helper included).
+            appMb = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { android.os.Debug.MemoryInfo().also { android.os.Debug.getMemoryInfo(it) }.totalPss / 1024 }.getOrDefault(-1)
+            }
             delay(5_000)
         }
     }
@@ -309,8 +317,8 @@ private fun MemoryCard() {
             T(if (percent < 0) "..." else "$percent%", 20.sp, weight = FontWeight.Bold)
         }
         Column {
-            T("Memory in use", 17.sp, weight = FontWeight.Bold)
-            T("Whole TV, live reading.", 14.sp, color = Tokens.TextSecondary)
+            T("TV memory in use", 17.sp, weight = FontWeight.Bold)
+            T(if (appMb >= 0) "TV Makeover uses $appMb MB" else "TV Makeover's share: reading", 14.sp, color = Tokens.TextSecondary)
         }
     }
 }

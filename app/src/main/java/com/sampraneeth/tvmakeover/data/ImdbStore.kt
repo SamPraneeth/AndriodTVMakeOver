@@ -59,6 +59,13 @@ class ImdbStore(private val context: Context) {
         }
     }
 
+    /** Home went to the background: forget remembered answers and close the file (opened again on the next lookup). */
+    fun trim() = synchronized(lock) {
+        memo.clear()
+        runCatching { raf?.close() }
+        raf = null
+    }
+
     /** The title with IMDb's score and votes from the file, when the file has it. */
     fun apply(t: Title): Title = if (t.imdbId == null) t else ImdbRatings.apply(t, find(t.imdbId))
 

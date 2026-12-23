@@ -32,6 +32,9 @@ object Images {
 
     fun peek(url: String?): ImageBitmap? = url?.let { memory.get(it) }
 
+    /** Home went to the background: posters are reloaded from the TV's disk on return. */
+    fun trim() = memory.evictAll()
+
     suspend fun load(context: Context, url: String): ImageBitmap? {
         memory.get(url)?.let { return it }
         if (!url.startsWith("https://image.tmdb.org/")) return null
